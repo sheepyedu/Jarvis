@@ -45,6 +45,22 @@ EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
               "linear ms-teams slack wechat-export wecom").split())
 
 
+def audit_demo(root):
+    """A usable demo needs both the cards and their original documents."""
+    demo = root / "DemoLibrary"
+    records = json.loads((demo / "records.json").read_text(encoding="utf-8"))
+    if not isinstance(records, list) or not records:
+        raise ValueError("Missing demo records")
+    materials = {p.name for p in (demo / "Materials").iterdir() if p.is_file() and p.stat().st_size}
+    formats = {Path(name).suffix.lower() for name in materials}
+    if not {".md", ".txt", ".csv", ".tsv", ".json", ".rtf", ".docx", ".xlsx", ".pdf", ".html", ".eml"} <= formats:
+        raise ValueError("Incomplete demo material formats")
+    cited = {q["title"] for row in records for q in row.get("evidenceQuotes", [])}
+    if not cited or not cited.issubset(materials):
+        raise ValueError("Missing cited demo materials")
+    print(f"PASS demo library: {len(records)} records, {len(materials)} materials, {len(formats)} formats")
+
+
 def audit_resources(root):
     """Prevent a validly signed build shipping a menu without a reader or walkthrough."""
     removed = {"dreamhost", "dreaming", "dreamlite", "memorax-dreaming", "ResearchLibrary.swift"}
@@ -168,6 +184,8 @@ def audit(app):
             raise RuntimeError("nonportable linked library")
     assert (runtime / "dependencies/certifi/cacert.pem").is_file()
     audit_resources(app / "Contents/Resources")
+    if int(info["CFBundleVersion"]) >= 77:
+        audit_demo(app / "Contents/Resources")
     print(
         "PASS",
         count,
@@ -278,6 +296,11 @@ def validate_archive(archive):
     """Reject ambiguous entries and links before ditto has a chance to follow them."""
     seen = set()
     for member in archive.infolist():
+        # Without the ZIP UTF-8 flag, standard readers decode Chinese titles
+        # as CP437. Renaming even one bundled file invalidates the signature.
+        if (member.filename.startswith("MemoraX Work.app/Contents/Resources/DemoLibrary/")
+                and not member.filename.isascii() and not (member.flag_bits & 0x800)):
+            raise ValueError("Use UTF-8 ZIP entry names for demo materials")
         path = member.filename.rstrip("/")
         kind = stat.S_IFMT(member.external_attr >> 16)
         key = unicodedata.normalize("NFD", path).casefold()

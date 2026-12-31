@@ -109,6 +109,25 @@ actor MaterialStore {
         }
     }
 
+    /// Snapshot only the selected versions under one index lock. Inspection
+    /// runs outside both the lock and the store actor, one verified copy at a time.
+    /// This does not grant access for a subsequent model pass.
+    nonisolated func preflight(_ records: [MaterialRecord],
+                               skip: (MaterialRecord, Data) throws -> Bool) throws -> [MaterialRecord] {
+        let files = try withIndex { _, index in
+            let byID = Dictionary(uniqueKeysWithValues: index.values.map { ($0.id, $0) })
+            return try records.map { record in
+                guard let entry = byID[record.id], let date = entry.dreamChangedAt,
+                      entry.record(in: root) == record else { throw Failure.changedDuringRead }
+                return DreamFile(record: record, changedAt: date, digest: entry.digest)
+            }
+        }
+        return try files.compactMap { file in
+            try Task.checkCancellation()
+            return try skip(file.record, readDreamCopy(file)) ? file.record : nil
+        }
+    }
+
     // Read the indexed immutable copy through a single descriptor. Do not hold
     // the index lock while reading, parsing or waiting for a Dreaming pass.
     func dreamData(_ file: DreamFile) throws -> Data {
@@ -117,6 +136,11 @@ actor MaterialStore {
             guard index.values.contains(where: { $0.id == record.id && $0.digest == file.digest && $0.record(in: root) == record })
             else { throw Failure.changedDuringRead }
         }
+        return try readDreamCopy(file)
+    }
+
+    nonisolated private func readDreamCopy(_ file: DreamFile) throws -> Data {
+        let record = file.record
         guard record.size > 0, record.size <= 128 * 1024 * 1024 else { throw Failure.invalidSource }
         let fd = open(physicalPath(record.fileURL), readFlags | O_NOFOLLOW_ANY)
         guard fd >= 0 else { throw Failure.storage }
@@ -207,7 +231,7 @@ actor MaterialStore {
         }
     }
 
-    private func fingerprint(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
+    nonisolated private func fingerprint(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
 
     private func stream(_ input: FileHandle, to output: FileHandle?) throws -> (Int64, Data) {
         var before = stat(), after = stat()

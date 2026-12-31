@@ -33,11 +33,708 @@ import SQLite3
             try gateDBackwardCompatLinksAndAnalytics(root)
             try gateEDeepDiscoveryRevocationAndPerformance(root)
             try gateFSearchRankingBucketsAndDiagnostics(root)
+            try projectRegressions(root)
+            try existingProjectRelations(root)
+            try projectMergeUndo(root)
+            try taskSyncUndo(root)
+            try materialTaskUndo(root)
+            try materialTaskScope(root)
+            try reusedTaskRelations(root)
+            try redirectedPairUndo(root)
+            try projectIdentifierCollisions(root)
+            try relationIdentity(root)
+            try projectEvidence(root)
             print("PASS Dreaming V4.0 & Investor Memory Asset Verification Suite (Gates A–F)")
         } catch {
             print("FAIL Dreaming V4.0:", error)
             exit(1)
         }
+    }
+
+    static func projectRegressions(_ root: URL) throws {
+        let base = root.appendingPathComponent("project-regressions")
+        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let folder = base.appendingPathComponent("memory")
+        let memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let ref = DreamInputs.reference("materials", "minutes")
+        let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                             replay: false, rows: [], history: DreamHistory(), materialScope: [ref], allowed: { true })
+        let entry = DreamEntry(stage: .increment, start: pass.start, end: now, replay: false)
+        let draft = DreamPass.Draft(entry: entry, response: [
+            "relations": [["岚栖机器人", "核查样机"], ["确认交付", "岩序装备"]],
+        ], creates: [
+            ("todo_create", ["text": "核查样机"], now),
+            ("memory_create", ["category": "projects", "title": "岚栖机器人", "body": "复核中",
+                               "projectProfile": ["summary": "样机复核阶段", "productTech": "试点 6 家"]], now),
+            ("memory_create", ["category": "projects", "title": "岩序装备", "body": "待交付"], now),
+            ("memory_create", ["category": "projects", "title": "内部项目", "body": "私密", "isPrivate": true], now),
+            ("memory_create", ["category": "projects", "title": "AI", "body": "独立项目"], now),
+            ("todo_create", ["text": "确认交付"], now),
+            ("todo_create", ["text": "复核岩序装备合同"], now),
+            ("todo_create", ["text": "比较岩序装备与岚栖机器人"], now),
+            ("todo_create", ["text": "检查内部项目准备情况"], now),
+            ("todo_create", ["text": "Check MAIL delivery"], now),
+        ], index: [:])
+        let (_, receipt, _) = try pass.install(draft, all: [], unavailable: [])
+        let rows = MemoryStore(folder: folder).records
+        let index = TopicIndex(rows)
+        guard var project = rows.first(where: { $0.title == "岚栖机器人" }),
+              let second = rows.first(where: { $0.title == "岩序装备" }) else { throw Failure(check: "J62 projects") }
+        try expect(receipt.addedTodos == 6 && receipt.linked == 3 && app.desk.taskPairs?.count == 6 &&
+            index[project].map(\.title) == ["核查样机"] &&
+            Set(index[second].map(\.title)) == ["确认交付", "复核岩序装备合同"] &&
+            rows.filter { $0.category == .tasks }.allSatisfy { $0.exposedSources == [ref] },
+            "J62 both relation orders, unique fallback, ambiguity and material provenance survive reload")
+        project.projectProfile?.productTech = "试点 7 家"
+        try expect(memory.save(project), "J45 save")
+        let reloaded = MemoryStore(folder: folder)
+        let log = reloaded.records.first(where: { $0.id == project.id })?.changeLog?.last
+        let change = reloaded.pendingChanges.first
+        try expect(log?.summary == "更新产品技术" && log?.before == "产品技术 · 试点 6 家" &&
+            log?.after == "产品技术 · 试点 7 家" && change?.beforeSummary == log?.before &&
+            change?.afterSummary == log?.after, "J45 actual field in both history and pending changes")
+        project = reloaded.records.first { $0.id == project.id }!
+        project.projectProfile?.marketCompetition = "新增方案"
+        try expect(reloaded.save(project) && reloaded.pendingChanges.first?.beforeSummary == "市场竞争 · 未设置" &&
+                   reloaded.pendingChanges.first?.afterSummary == "市场竞争 · 新增方案", "J45 consecutive edits stay paired by field")
+        project = reloaded.records.first { $0.id == project.id }!
+        project.projectProfile?.background = "新增背景"
+        project.projectProfile?.marketCompetition = nil
+        try expect(reloaded.save(project) && reloaded.pendingChanges.first?.afterSummary == "项目背景 · 新增背景 / 市场竞争 · 未设置",
+                   "J45 multiple profile changes and clearing a value")
+        let unclassified = try JSONDecoder().decode(DailyKeyEvent.self, from: Data(#"{"title":"预计下月量产，仍待确认"}"#.utf8))
+        let fact = try JSONDecoder().decode(DailyKeyEvent.self, from: Data(#"{"title":"已确认","epistemicKind":"fact"}"#.utf8))
+        try expect(unclassified.epistemicKind == nil && fact.epistemicKind == .fact, "J52 absent and explicit event kinds")
+        var prediction = MemoryRecord(title: "未确认预测", body: "预计下月量产，仍待确认", category: .knowledge, updated: now)
+        let local = MemoryOverviewView.recentMemories([prediction])
+        try expect(local.count == 1 && local[0].resolvedEpistemicKind == nil, "J52 unlabeled recent memory")
+        prediction.epistemicKind = .inference
+        let explicit = MemoryOverviewView.recentMemories([prediction])
+        try expect(explicit.first?.resolvedEpistemicKind == .inference, "J52 retain an explicit user label")
+        print("PASS J45 project profile changes, J52 optional event kinds, J62 transactional project links")
+    }
+
+    static func existingProjectRelations(_ root: URL) throws {
+        let base = root.appendingPathComponent("existing-projects")
+        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let folder = base.appendingPathComponent("memory")
+        let memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let names = ["未修改", "仅核对", "反向核对", "修改正文", "建议完成", "并发修改", "私密", "冻结", "同名项目", "同名项目", "未关联"]
+        var projects = names.map { MemoryRecord(title: $0, body: "原文", category: .projects, updated: now) }
+        projects[6].isPrivate = true
+        projects[7].frozenAt = now
+        try expect(memory.commitConsolidation(projects), "J62 seed existing projects")
+        let old = JournalTodo(text: "已有待办")
+        app.desk.todos = [old]
+        let event = DreamEvidence(ref: DreamInputs.reference("notes", "review"), source: "notes",
+                                  date: now.addingTimeInterval(-1), title: "项目核对", text: "交付复核", mine: true)
+        let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                             replay: false, rows: [event], history: DreamHistory(), allowed: { true })
+        func key(_ i: Int) -> String { pass.records.first { $0.value.id == projects[i].id }!.key }
+        let patches: [Object] = [
+            ["id": key(1), "read": true], ["id": key(2), "read": true],
+            ["id": key(3), "read": true, "body": "已修改"], ["id": key(4), "done": true],
+            ["id": key(5), "read": true, "body": "不应覆盖"],
+            ["id": key(8), "read": true], ["id": key(9), "read": true], ["id": key(10), "done": true],
+        ].map { $0.merging(["evidence": ["e1"]]) { value, _ in value } }
+        let tasks = ["复核票据", "核查存货", "确认回款", "访谈采购", "跟进交付", "查验签字", "核对封存", "联系卖方", "核验同名", "核验编号"]
+        var relations = zip(names, tasks).map { [$0, $1] }
+        relations[2].reverse()
+        relations[9][0] = key(9)
+        relations.append([names[0], old.text])
+        let ambiguous = "跟进同名项目合同"
+        let edits: [Object] = (tasks + [ambiguous]).map {
+            ["tool": "todo_create", "arguments": ["text": $0], "evidence": ["e1"]]
+        }
+        let response: Object = ["summary": "项目复核", "edits": edits, "relations": relations, "patches": patches]
+        let receipt = try installProjectResponse(response, in: pass) {
+            projects[5].body = "用户编辑"
+            try expect(memory.commitConsolidation(projects), "J62 edit while pass in flight")
+        }
+        let rows = MemoryStore(folder: folder).allRecords
+        for i in tasks.indices {
+            let task = rows.first { $0.category == .tasks && $0.title == tasks[i] }
+            let expected = i < 5 || i == 9 ? [projects[i].id] : []
+            try expect(task?.links == expected, "J62 persisted links for \(names[i])")
+        }
+        for i in 1...4 {
+            let row = rows.first { $0.id == projects[i].id }
+            try expect(row?.reviewedByAgent == event.date && row?.finishProposal == nil,
+                       "J62 preserve review and clear obsolete completion for \(names[i])")
+        }
+        try expect(receipt.linked == 6 && rows.first { $0.id == projects[3].id }?.body == "已修改"
+            && rows.first { $0.id == projects[5].id } == projects[5], "J62 revision ownership")
+        try expect(rows.first { $0.id == projects[10].id }?.finishProposal != nil
+            && rows.first { $0.title == old.text }?.links == [] && rows.first { $0.title == ambiguous }?.links == [],
+            "J62 retain unrelated proposal, skip pre-existing to-do and ambiguous same-source names")
+        print("PASS J62 unchanged, review-only in both orders, body, finish proposal, concurrent edits, privacy, freeze and duplicate names")
+    }
+
+    // Use the same evidence and short identifiers for validation, parsing and commit.
+    static func installProjectResponse(_ response: Object, in pass: DreamPass,
+                                       beforeInstall: () throws -> Void = {}) throws -> DreamEntry {
+        var corpus = pass.records.map { key, row in
+            DreamRow(id: key, collection: "memory", label: row.title, body: row.body)
+        }
+        corpus += pass.todos.map { key, todo in
+            DreamRow(id: key, collection: "todo", label: todo.text, body: "")
+        }
+        var index = [String: DreamEvidence]()
+        for (offset, event) in pass.rows.enumerated() {
+            let key = "e\(offset + 1)"
+            index[key] = event
+            corpus.append(DreamRow(id: key, collection: "event", label: event.title, body: event.text, ref: event.ref))
+        }
+        try DreamCompletion.validate(response, kind: .organize, corpus: corpus)
+        let json = try JSONSerialization.data(withJSONObject: response)
+        let draft = try pass.parse(String(decoding: json, as: UTF8.self), index: index)
+        try beforeInstall()
+        return try pass.install(draft, all: pass.rows, unavailable: []).1
+    }
+
+    static func projectMergeUndo(_ root: URL) throws {
+        for scenario in ["existing", "proposed", "no-proposal", "no-link", "user-edit"] {
+            let base = root.appendingPathComponent("merge-undo-" + scenario)
+            let desktop = base.appendingPathComponent("desktop"), folder = base.appendingPathComponent("memory")
+            let app = JarvisStore(dataFolder: desktop), memory = MemoryStore(folder: folder)
+            app.assistantLibrary = memory
+            app.bindTaskSync(memory)
+            let k1 = MemoryRecord(title: "K1", body: "原始记录", category: .knowledge, updated: now)
+            let k2 = MemoryRecord(title: "K2", body: "补充记录", category: .knowledge, updated: now)
+            var project = MemoryRecord(title: "P", body: "交付复核", category: .projects, updated: now, links: [k1.id])
+            if scenario != "proposed" && scenario != "no-proposal" {
+                project.finishProposal = TodoCompletionProposal(signature: "previous", at: now, reason: "试点结束", sources: ["notes"])
+            }
+            try expect(memory.commitConsolidation([project, k1, k2]), "J62 seed undo graph")
+            let event = DreamEvidence(ref: DreamInputs.reference("notes", scenario), source: "notes",
+                date: now.addingTimeInterval(-5), title: "交付纪要", text: "试点结束，还要复核交付。", mine: true)
+            let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                replay: false, rows: [event], history: DreamHistory(), allowed: { true })
+            func key(_ row: MemoryRecord) -> String { pass.records.first { $0.value.id == row.id }!.key }
+            let linked = scenario != "no-link"
+            var response: Object = [
+                "summary": "归并交付记录",
+                "edits": [["tool": "todo_create", "arguments": ["text": "复核交付"], "evidence": ["e1"]]],
+                "merges": [["keep": key(k2), "from": [key(k1)], "body": "交付记录", "reason": "同一事项"]],
+                "relations": linked ? [["P", "复核交付"]] : [],
+            ]
+            if scenario == "proposed" {
+                response["patches"] = [["id": key(project), "done": true, "evidence": ["e1"]]]
+            }
+            let receipt = try installProjectResponse(response, in: pass)
+            let saved = MemoryStore(folder: folder)
+            let disk = JarvisStore(dataFolder: desktop)
+            guard var live = saved.allRecords.first(where: { $0.id == project.id }),
+                  let task = saved.allRecords.first(where: { $0.category == .tasks }),
+                  let backup = try DreamHistory.read(desktop).entries.first(where: { $0.id == receipt.id })?.graphBackup
+            else { throw Failure(check: "J62 missing graph backup or task") }
+            try expect(live.links == [k2.id] && task.links == (linked ? [project.id] : [])
+                && (live.finishProposal == nil) == linked && !saved.allRecords.contains(k1), "J62 merged state \(scenario)")
+            if scenario == "proposed" { try expect(live.reviewedByAgent == event.date, "J62 in-pass proposal") }
+            try expect(backup.expected[project.id.uuidString] == AssistantEdits.revision(live),
+                       "J62 backup must match final persisted project \(scenario)")
+            if scenario == "user-edit" {
+                live.body = "用户随后修改"
+                try expect(saved.save(live), "J62 save post-commit user edit")
+                do {
+                    try DreamGraphBackup.restore(receipt.id, app: disk, library: saved)
+                    throw Failure(check: "J62 undo overwrote user edit")
+                } catch AssistantEdits.Failure.stale {}
+                let unchanged = MemoryStore(folder: folder).allRecords
+                try expect(unchanged.first { $0.id == project.id }?.body == live.body && !unchanged.contains(k1)
+                    && unchanged.contains(task), "J62 preserve conflicting user edit")
+                continue
+            }
+            try DreamGraphBackup.restore(receipt.id, app: disk, library: saved)
+            let restored = MemoryStore(folder: folder).allRecords
+            let current = restored.first { $0.id == project.id }
+            try expect(restored.contains(k1) && restored.contains(k2) && restored.contains(task)
+                && current?.links == [k1.id] && (current?.finishProposal == nil) == linked
+                && JarvisStore(dataFolder: desktop).desk.todos.map(\.text) == ["复核交付"], "J62 undo \(scenario)")
+        }
+        print("PASS J62 immediate merge undo preserves the new task, drops obsolete proposals and rejects user edits")
+    }
+
+    static func taskSyncUndo(_ root: URL) throws {
+        for scenario in ["private", "private-no-link", "title", "title-no-link", "priority", "due", "clear",
+                         "combined", "reuse", "reuse-no-link", "unchanged", "user-edit"] {
+            try taskSyncUndo(root, scenario: scenario)
+        }
+        print("PASS J62 task privacy, paired edits, reused task, conflict and independent values across undo and resync")
+    }
+
+    static func taskSyncUndo(_ root: URL, scenario: String) throws {
+        let base = root.appendingPathComponent("sync-undo-" + scenario)
+        let desktop = base.appendingPathComponent("desktop"), folder = base.appendingPathComponent("memory")
+        let app = JarvisStore(dataFolder: desktop), memory = MemoryStore(folder: folder)
+        let old = now.addingTimeInterval(-600)
+        let k1 = MemoryRecord(title: "K1", body: "原始依据", category: .knowledge, updated: old)
+        let k2 = MemoryRecord(title: "K2", body: "复核依据", category: .knowledge, updated: old)
+        let linked = !scenario.hasSuffix("-no-link"), clear = scenario == "clear"
+        let task = MemoryRecord(title: "周一发货", body: "核对出库单", category: .tasks, updated: old,
+                                state: 1, links: linked ? [k1.id] : [], dreamManaged: true,
+                                importance: clear ? 2 : 1, deadline: clear ? now : nil)
+        try expect(memory.commitConsolidation([task, k1, k2]), "J62 seed task graph")
+        let original = JournalTodo(text: task.title, due: task.deadline, priority: clear, created: old, dreamManaged: true)
+        let reuse = scenario.hasPrefix("reuse"), privacy = scenario.hasPrefix("private")
+        if !reuse {
+            app.desk.todos = [original]
+            app.desk.taskPairs = [TaskPair(task, todo: original.id, fromTodo: true)]
+        }
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let event = DreamEvidence(ref: DreamInputs.reference("notes", scenario), source: "notes",
+            date: now.addingTimeInterval(-5), title: "发货确认", text: "发货安排已更新", mine: true)
+        let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                             replay: false, rows: [event], history: DreamHistory(), allowed: { true })
+        func key(_ row: MemoryRecord) -> String { pass.records.first { $0.value.id == row.id }!.key }
+        let title = scenario.hasPrefix("title") || ["combined", "user-edit"].contains(scenario) ? "周五发货" : task.title
+        let important = reuse || ["priority", "combined"].contains(scenario)
+        let due = reuse || ["due", "combined"].contains(scenario) ? now.addingTimeInterval(86400) : nil
+        var fields: Object = [:]
+        if title != task.title || reuse { fields["text"] = title }
+        if important { fields["priority"] = true }
+        if let due { fields["due"] = due.formatted(.iso8601) }
+        if clear { fields["priority"] = false; fields["due"] = "" }
+        let edits: [Object] = reuse ? [["tool": "todo_create", "arguments": fields, "evidence": ["e1"]]] : []
+        var patches = [Object]()
+        if !reuse && scenario != "unchanged" {
+            if privacy { fields["isPrivate"] = true }
+            fields["id"] = privacy ? key(task) : pass.todos.first { $0.value.id == original.id }!.key
+            fields["evidence"] = ["e1"]
+            patches.append(fields)
+        }
+        if scenario == "combined" {
+            // Domains belong to the memory card, independently of shared reminder fields.
+            patches.append(["id": key(task), "memoryDomain": "work", "evidence": ["e1"]])
+        }
+        let response: Object = [
+            "summary": "更新发货安排", "edits": edits, "patches": patches,
+            "merges": [["keep": key(k2), "from": [key(k1)], "body": "归并发货依据", "reason": "同一事项"]],
+        ]
+        let receipt = try installProjectResponse(response, in: pass)
+        var synchronized: MemoryRecord?
+        var reminder: JournalTodo?
+        func verify(_ phase: String, merged: Bool) throws {
+            let rows = MemoryStore(folder: folder).allRecords
+            let desk = JarvisStore(dataFolder: desktop).desk
+            let visible = TaskSync.visible(rows, desk, at: now, finished: false)
+            let context = "J62 \(scenario) \(phase)"
+            guard let row = rows.first(where: { $0.id == task.id }), rows.filter({ $0.category == .tasks }).count == 1,
+                  let todo = visible.first, visible.count == 1 else { throw Failure(check: context + " unique task and reminder") }
+            let edges = linked ? [merged ? k2.id : k1.id] : []
+            try expect(row.links == edges && rows.contains(k1) != merged, context + " knowledge edge")
+            try expect(row.title == title && todo.text == title && (row.importance == 2) == important
+                && todo.priority == important && row.taskDeadline == due && todo.due == due, context + " shared fields")
+            if privacy {
+                try expect(row.isPrivate && row.privateReminder?.id == original.id && todo.privateTaskID == task.id
+                    && desk.todos.isEmpty && (desk.taskPairs ?? []).isEmpty, context + " private projection only")
+            } else {
+                try expect(!row.isPrivate && desk.todos.count == 1 && desk.taskPairs?.count == 1
+                    && desk.taskPairs?.first?.task == task.id && desk.taskPairs?.first?.todo == todo.id
+                    && (!reuse || desk.taskPairs?.first?.createdTask == false), context + " persistent pairing")
+            }
+            if scenario == "combined" {
+                try expect(row.memoryDomain == "work", context + " memory domain")
+            }
+            if var expected = synchronized {
+                expected.links = edges
+                try expect(row == expected && todo == reminder, context + " only knowledge link changed")
+            } else {
+                synchronized = row
+                reminder = todo
+            }
+        }
+        try verify("committed", merged: true)
+        let disk = JarvisStore(dataFolder: desktop), saved = MemoryStore(folder: folder)
+        if scenario == "user-edit" {
+            var edited = synchronized!
+            edited.body = "用户修改了出库单"
+            try expect(saved.save(edited), "J62 user edit")
+            do {
+                try DreamGraphBackup.restore(receipt.id, app: disk, library: saved)
+                throw Failure(check: "J62 undo overwrote edited task")
+            } catch AssistantEdits.Failure.stale {}
+            let untouched = MemoryStore(folder: folder).allRecords
+            try expect(untouched.first(where: { $0.id == task.id })?.body == edited.body && !untouched.contains(k1),
+                       "J62 conflict is atomic")
+            return
+        }
+        try DreamGraphBackup.restore(receipt.id, app: disk, library: saved)
+        try verify("restored", merged: false)
+        try DreamTransaction.syncTasks(app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder), at: now)
+        try verify("resynced", merged: false)
+    }
+
+    static func materialTaskUndo(_ root: URL) throws {
+        let base = root.appendingPathComponent("material-task-undo")
+        let desktop = base.appendingPathComponent("desktop"), folder = base.appendingPathComponent("memory")
+        let app = JarvisStore(dataFolder: desktop), memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let ref = DreamInputs.reference("materials", "approved-minutes")
+        let event = DreamEvidence(ref: ref, source: "materials", date: now.addingTimeInterval(-5),
+                                  title: "交割纪要", text: "跟进原项目交割资料", mine: nil)
+        var history = DreamHistory()
+        history.materialLengths = [ref: event.text.count]
+        try history.save(desktop)
+        let proposal = TodoCompletionProposal(signature: "done", at: now, reason: "曾预计交割", sources: ["materials"])
+        var a = MemoryRecord(title: "原项目", body: "交割", category: .projects, updated: now, finishProposal: proposal)
+        a.exposedSources = [ref]
+        var b = a
+        b.id = UUID()
+        b.title = "新项目"
+        try expect(memory.commitConsolidation([a, b]), "J62 seed approved projects")
+        let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                             replay: false, rows: [event], history: history, materialScope: [ref], allowed: { true })
+        let source = pass.records.first { $0.value.id == a.id }!.key
+        let keep = pass.records.first { $0.value.id == b.id }!.key
+        let response: Object = [
+            "summary": "归并项目别名", "edits": [["tool": "todo_create", "arguments": ["text": "核对交割资料"], "evidence": ["e1"]]],
+            "relations": [[a.title, "核对交割资料"]],
+            "identityReview": [["left": source, "right": keep, "verdict": "same", "reason": "同一项目"]],
+            "merges": [["keep": keep, "from": [source], "body": "交割", "reason": "同一项目"]],
+        ]
+        let receipt = try installProjectResponse(response, in: pass)
+        func verify(merged: Bool) throws {
+            let rows = MemoryStore(folder: folder).allRecords
+            let desk = JarvisStore(dataFolder: desktop).desk
+            guard let mirror = rows.first(where: { $0.category == .tasks }), let todo = desk.todos.first else {
+                throw Failure(check: "J62 lost material task")
+            }
+            try expect(rows.count == (merged ? 2 : 3) && rows.allSatisfy { $0.finishProposal == nil }
+                && mirror.links == [merged ? b.id : a.id] && mirror.exposedSources == [ref]
+                && desk.todos.count == 1 && desk.taskPairs?.first?.task == mirror.id
+                && todo.proofs?.filter { $0.appID == "materials" }.map(\.id) == [ref],
+                "J62 project link, obsolete proposals and approved material exposure, merged=\(merged)")
+        }
+        try verify(merged: true)
+        try DreamGraphBackup.restore(receipt.id, app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder))
+        try verify(merged: false)
+        try DreamTransaction.syncTasks(app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder), at: now)
+        try verify(merged: false)
+        print("PASS J62 approved task proof, original project and invalidated proposals survive merge undo")
+    }
+
+    static func materialTaskScope(_ root: URL) throws {
+        for scenario in ["link", "both", "reverse", "unchanged"] {
+            let base = root.appendingPathComponent("task-scope-" + scenario)
+            let desktop = base.appendingPathComponent("desktop"), folder = base.appendingPathComponent("memory")
+            let app = JarvisStore(dataFolder: desktop), memory = MemoryStore(folder: folder)
+            app.assistantLibrary = memory
+            app.bindTaskSync(memory)
+            let old = now.addingTimeInterval(-300)
+            let a = DreamInputs.reference("materials", "order"), b = DreamInputs.reference("materials", "deadline")
+            let original = DreamEvidence(ref: a, source: "materials", date: old, title: "订单", text: "到货验收", mine: nil)
+            let update = DreamEvidence(ref: b, source: "materials", date: now.addingTimeInterval(-1),
+                title: "补充", text: "到货验收归到入库项目，明天到期，优先处理。", mine: nil)
+            var history = DreamHistory()
+            history.materialLengths = [a: original.text.count]
+            try history.save(desktop)
+            var project = MemoryRecord(title: "入库项目", body: "准备", category: .projects, updated: old)
+            var k1 = MemoryRecord(title: "入库单", body: "凭证", category: .knowledge, updated: old)
+            var k2 = MemoryRecord(title: "签收单", body: "凭证", category: .knowledge, updated: old)
+            var task = MemoryRecord(title: "到货验收", body: "原始任务", category: .tasks, updated: old,
+                                    state: 1, links: [k1.id], importance: 1)
+            project.exposedSources = [a]
+            k1.exposedSources = [a]
+            k2.exposedSources = [a]
+            task.exposedSources = [a]
+            try expect(memory.commitConsolidation([project, k1, k2, task]), "J62 material scope fixtures")
+            let pass = DreamPass(app, memory, stage: .increment, start: old, end: now, replay: false,
+                rows: [original, update], history: history, materialScope: [a, b], allowed: { true })
+            func key(_ row: MemoryRecord) -> String { pass.records.first { $0.value.id == row.id }!.key }
+            let link = scenario != "unchanged"
+            let attributes = scenario == "both" || scenario == "reverse"
+            let due = now.addingTimeInterval(86400)
+            var args: Object = ["text": task.title]
+            if attributes { args["due"] = due.formatted(.iso8601); args["priority"] = true }
+            let edge = scenario == "reverse" ? [project.title, task.title] : [task.title, project.title]
+            let response: Object = ["summary": "补充", "edits": [
+                ["tool": "todo_create", "arguments": args, "evidence": ["e2"]]],
+                "relations": link ? [edge] : [],
+                "merges": [["keep": key(k2), "from": [key(k1)], "body": "凭证", "reason": "同一张单"]]]
+            let receipt = try installProjectResponse(response, in: pass)
+            func check(_ merged: Bool) throws {
+                let disk = JarvisStore(dataFolder: desktop), saved = MemoryStore(folder: folder)
+                let rows = saved.allRecords
+                guard let pair = disk.desk.taskPairs?.first, let todo = disk.desk.todos.first,
+                      let row = rows.first(where: { $0.id == pair.task }) else { throw Failure(check: scenario) }
+                let edges = [merged ? k2.id : k1.id] + (link ? [project.id] : [])
+                try expect(disk.desk.todos.count == 1 && disk.desk.taskPairs?.count == 1 && pair.todo == todo.id
+                    && row.id == task.id && pair.createdTask == false && Set(row.links) == Set(edges)
+                    && row.taskDeadline == (attributes ? due : nil) && (row.importance == 2) == attributes
+                    && Set(todo.dreamRefs).isSuperset(of: [a, b]), "J62 scope identity and values \(scenario)")
+                let narrowed = DreamPass(disk, saved, stage: .increment, start: old, end: now, replay: false,
+                    rows: [original], history: try DreamHistory.read(desktop), materialScope: [a], allowed: { true })
+                try expect(row.sourceReferences.contains(b) == link
+                    && narrowed.records.values.contains { $0.id == row.id } == !link,
+                    "J62 narrow material access \(scenario)")
+            }
+            try check(true)
+            try DreamGraphBackup.restore(receipt.id, app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder))
+            try check(false)
+            try DreamTransaction.syncTasks(app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder), at: now)
+            try check(false)
+            _ = try DreamTransaction.revoke(app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder), refs: [b])
+            try DreamTransaction.syncTasks(app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder), at: now)
+            let retained = MemoryStore(folder: folder).allRecords.filter { $0.category == .tasks }
+            try expect(retained == (!link ? [task] : [])
+                && JarvisStore(dataFolder: desktop).desk.todos.isEmpty, "J62 revoke only material-derived work \(scenario)")
+        }
+        print("PASS J62 reused task material sources, narrowed access and revocation")
+    }
+
+    static func reusedTaskRelations(_ root: URL) throws {
+        for reverse in [false, true] {
+            let base = root.appendingPathComponent("reuse-relations-\(reverse)")
+            let desktop = base.appendingPathComponent("desktop"), folder = base.appendingPathComponent("memory")
+            let app = JarvisStore(dataFolder: desktop), memory = MemoryStore(folder: folder)
+            app.assistantLibrary = memory
+            app.bindTaskSync(memory)
+            let task = MemoryRecord(title: "验收新样品", body: "抽样", category: .tasks, updated: now, state: 1)
+            let knowledge = MemoryRecord(title: "验收标准", body: "按批核验", category: .knowledge, updated: now)
+            let project = MemoryRecord(title: "试点", body: "交付", category: .projects, updated: now)
+            try expect(memory.commitConsolidation([task, knowledge, project]), "J62 existing task")
+            let ev = DreamEvidence(ref: DreamInputs.reference("notes", "trial"), source: "notes",
+                date: now.addingTimeInterval(-5), title: "试点", text: "试点按验收标准验收新样品", mine: true)
+            let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                replay: false, rows: [ev], history: DreamHistory(), allowed: { true })
+            let edge = reverse ? [knowledge.title, task.title] : [task.title, knowledge.title]
+            let response: Object = ["summary": "收货", "relations": [edge, [task.title, project.title], edge],
+                "edits": [["tool": "todo_create", "arguments": ["text": task.title], "evidence": ["e1"]]]]
+            let entry = try installProjectResponse(response, in: pass)
+            for step in 0...2 {
+                if step > 0 {
+                    try DreamTransaction.syncTasks(app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder), at: now)
+                }
+                let rows = MemoryStore(folder: folder).allRecords, desk = JarvisStore(dataFolder: desktop).desk
+                try expect(entry.linked == 2 && desk.todos.count == 1 && desk.taskPairs?.map(\.task) == [task.id]
+                    && rows.first { $0.id == knowledge.id }?.links == (reverse ? [task.id] : [])
+                    && rows.first { $0.id == task.id }?.links == (reverse ? [project.id] : [knowledge.id, project.id])
+                    && rows.first { $0.id == project.id }?.links == [], "J62 preserve both ordinary and project relations")
+            }
+        }
+        print("PASS J62 existing task retains directed knowledge and project links without duplicates")
+    }
+
+    static func redirectedPairUndo(_ root: URL) throws {
+        for variant in ["private", "public", "native-delete", "generated-delete", "reminder-edit"] {
+            for syncFirst in [false, true] {
+                try redirectedPairUndo(root, variant: variant, syncFirst: syncFirst)
+            }
+        }
+        print("PASS J62 public/private pair redirection, native/generated deletion, concurrent reminder edits and automatic resync")
+    }
+
+    static func redirectedPairUndo(_ root: URL, variant: String, syncFirst: Bool) throws {
+        let context = "J62 \(variant) syncFirst=\(syncFirst)"
+        let base = root.appendingPathComponent("task-pair-\(variant)-\(syncFirst)")
+        let desktop = base.appendingPathComponent("desktop"), folder = base.appendingPathComponent("memory")
+        let app = JarvisStore(dataFolder: desktop), memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let old = now.addingTimeInterval(-600)
+        let deleting = variant.hasSuffix("-delete"), generated = variant == "generated-delete"
+        let source = MemoryRecord(title: "周一发货", body: "一号单", category: .tasks, updated: old,
+                                  state: 1, importance: generated ? 2 : 1)
+        let keep = MemoryRecord(title: "复核发货", body: "二号单", category: .tasks, updated: old,
+                                isPrivate: variant == "private", state: 1)
+        var todo = generated ? TaskSync.project(source, as: source.id) : JournalTodo(text: source.title, created: old)
+        todo.dreamManaged = true
+        try expect(memory.commitConsolidation([source, keep]), "J62 pair fixture")
+        app.desk.todos = [todo]
+        app.desk.taskPairs = [TaskPair(source, todo: todo.id, fromTodo: !generated)]
+        let ev = DreamEvidence(ref: DreamInputs.reference("notes", "shipment"), source: "notes",
+            date: now.addingTimeInterval(-5), title: "发货时间", text: "周五发货", mine: true)
+        let index = try DreamDeltaIndex.build(rows: [ev], deltas: [
+            .init(ref: ev.ref, source: ev.source, occurred: ev.date, discovered: now, changeKind: .new,
+                  isLate: false, signature: DreamStamp.signature(ev), revision: nil)
+        ], end: now, coverage: [])
+        defer { index.cleanUp() }
+        let pass = DreamPass(app, memory, stage: .increment, start: old, end: now, replay: false,
+                             rows: [ev], history: DreamHistory(), deltaIndex: index, allowed: { true })
+        let target = pass.records.first { $0.value.id == keep.id }!.key
+        let from = pass.records.first { $0.value.id == source.id }!.key
+        var response: Object = [
+            "summary": "发货改期", "edits": [],
+            "patches": [["id": "t1", "text": "周五发货", "evidence": ["e1"]]],
+        ]
+        if deleting {
+            response["deletions"] = [["id": from, "reason": "停止跟进"]]
+        } else {
+            response["merges"] = [["keep": target, "from": [from], "body": "合并发货", "reason": "相同订单"]]
+        }
+        let receipt = try installProjectResponse(response, in: pass)
+        func sync() throws {
+            try DreamTransaction.syncTasks(app: JarvisStore(dataFolder: desktop), library: MemoryStore(folder: folder), at: now)
+        }
+        for step in 0...(syncFirst ? 1 : 0) {
+            if step > 0 { try sync() }
+            let rows = MemoryStore(folder: folder).allRecords
+            let desk = JarvisStore(dataFolder: desktop).desk
+            try expect(rows.map(\.id) == [keep.id], context + " removed card not recreated")
+            if deleting {
+                try expect((desk.taskPairs ?? []).isEmpty && desk.todos.map(\.id) == (generated ? [] : [todo.id]),
+                           context + " reminder ownership after deletion")
+            } else if keep.isPrivate {
+                try expect(rows.first?.privateReminder?.id == todo.id && desk.todos.isEmpty && (desk.taskPairs ?? []).isEmpty
+                    && TaskSync.visible(rows, desk, at: now, finished: false).count == 1, context + " private projection")
+            } else {
+                try expect(desk.taskPairs?.map(\.task) == [keep.id] && desk.todos.map(\.id) == [todo.id], context + " redirected pair")
+            }
+        }
+        let disk = JarvisStore(dataFolder: desktop)
+        if variant == "reminder-edit" {
+            disk.desk.todos[0].text = "用户已改期"
+            let paths = ["desktop/desk-v1.json", "memory/library-v1.json", "dreaming/history-v1.json"]
+            func bytes() throws -> [Data] { try paths.map { try Data(contentsOf: base.appendingPathComponent($0)) } }
+            let before = try bytes()
+            do {
+                try DreamGraphBackup.restore(receipt.id, app: disk, library: MemoryStore(folder: folder))
+                throw Failure(check: context + " conflicting reminder overwritten")
+            } catch AssistantEdits.Failure.stale {}
+            try expect(try bytes() == before, context + " partial write")
+            return
+        }
+        try DreamGraphBackup.restore(receipt.id, app: disk, library: MemoryStore(folder: folder))
+        for step in 0...2 {
+            if step > 0 { try sync() }
+            let rows = MemoryStore(folder: folder).allRecords
+            let desk = JarvisStore(dataFolder: desktop).desk
+            try expect(rows.contains(keep) && rows.first { $0.id == source.id }?.title == "周五发货"
+                && desk.todos.map(\.text) == ["周五发货"] && desk.todos.first?.id == todo.id
+                && desk.taskPairs?.map(\.task) == [source.id] && desk.taskPairs?.first?.fromTodo == !generated
+                && desk.todos.first?.suppressMemoryMirror != true, context + " original pair and independent edit")
+        }
+    }
+
+    static func projectIdentifierCollisions(_ root: URL) throws {
+        for title in ["m1", "M1", "m2", "甲公司"] {
+            let base = root.appendingPathComponent("identifier-" + UUID().uuidString)
+            let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+            let folder = base.appendingPathComponent("memory")
+            let memory = MemoryStore(folder: folder)
+            app.assistantLibrary = memory
+            app.bindTaskSync(memory)
+            let original = MemoryRecord(title: "原有项目", body: "试点", category: .projects, updated: now)
+            try expect(memory.commitConsolidation([original]), "J62 seed short ID")
+            let event = DreamEvidence(ref: DreamInputs.reference("notes", title), source: "notes",
+                date: now.addingTimeInterval(-5), title: "报价纪要", text: "\(title) 确认报价", mine: true)
+            let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                replay: false, rows: [event], history: DreamHistory(), allowed: { true })
+            try expect(pass.records["m1"]?.id == original.id, "J62 short ID")
+            let edits: [Object] = [
+                ["tool": "memory_create", "arguments": ["category": "projects", "title": title, "body": "报价"], "evidence": ["e1"]],
+                ["tool": "todo_create", "arguments": ["text": "确认报价"], "evidence": ["e1"]],
+            ]
+            let response: Object = ["summary": "报价", "edits": edits, "relations": [[title, "确认报价"]]]
+            let receipt = try installProjectResponse(response, in: pass)
+            let rows = MemoryStore(folder: folder).allRecords
+            guard let created = rows.first(where: { $0.title == title }),
+                  let task = rows.first(where: { $0.category == .tasks }) else { throw Failure(check: "J62 missing quotation") }
+            let expected = title == "m1" ? [] : [created.id]
+            try expect(task.links == expected && receipt.linked == expected.count, "J62 title vs short ID \(title)")
+        }
+        print("PASS J62 exact short-ID collision rejected, noncolliding titles remain linkable")
+    }
+
+    static func relationIdentity(_ root: URL) throws {
+        for scenario in ["rename", "body", "distinct", "id", "same-id", "knowledge", "reverse", "ordinary",
+                         "knowledge-renamed", "compare-body", "compare-rename"] {
+            let base = root.appendingPathComponent("relation-" + scenario)
+            let folder = base.appendingPathComponent("memory")
+            let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+            let memory = MemoryStore(folder: folder)
+            app.assistantLibrary = memory
+            app.bindTaskSync(memory)
+            let a = MemoryRecord(title: scenario == "same-id" ? "m1" : "甲公司", body: "报价", category: .projects, updated: now)
+            var b = MemoryRecord(title: ["body", "rename"].contains(scenario) ? "m1" : "乙公司",
+                                 body: "预算", category: .projects, updated: now)
+            let duplicate = ["knowledge", "reverse", "knowledge-renamed"].contains(scenario)
+            var other = MemoryRecord(title: duplicate ? "确认报价" : "旧知识", body: "旧模板", category: .knowledge, updated: now)
+            try expect(memory.commitConsolidation([a, b, other]), "J62 seed transaction identity")
+            let event = DreamEvidence(ref: DreamInputs.reference("notes", scenario), source: "notes",
+                date: now.addingTimeInterval(-1), title: "报价核对", text: "核对公司报价", mine: true)
+            let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                replay: false, rows: [event], history: DreamHistory(), allowed: { true })
+            try expect(pass.records["m1"]?.id == a.id, "J62 fixture short ID")
+            let token = duplicate || scenario == "ordinary" ? a.title : scenario == "distinct" ? b.title : "m1"
+            let relation = scenario == "reverse" ? ["确认报价", token] : [token, "确认报价"]
+            let response: Object = ["summary": "报价", "relations": [relation],
+                "edits": [["tool": "todo_create", "arguments": ["text": "确认报价"], "evidence": ["e1"]]]]
+            let comparing: Object = ["summary": "比较项目", "relations": [], "edits": [
+                ["tool": "memory_create", "arguments": ["category": "projects", "title": "岚栖机器人", "body": "报价"], "evidence": ["e1"]],
+                ["tool": "todo_create", "arguments": ["text": "比较岚栖机器人与【乙公司】"], "evidence": ["e1"]]
+            ]]
+            let receipt = try installProjectResponse(scenario.hasPrefix("compare-") ? comparing : response, in: pass) {
+                if scenario == "knowledge-renamed" {
+                    other.title = "旧名称已弃用"
+                    try expect(memory.save(other), "J62 release pending title")
+                }
+                if ["body", "rename", "distinct", "compare-body", "compare-rename"].contains(scenario) {
+                    if scenario.hasSuffix("body") { b.body += "有变更" } else { b.title += "新名称" }
+                    try expect(memory.save(b), "J62 concurrent edit")
+                }
+            }
+            let rows = MemoryStore(folder: folder).allRecords
+            let task = rows.first { $0.category == .tasks }
+            let expected = ["id", "same-id", "ordinary", "knowledge-renamed"].contains(scenario) ? [a.id] : []
+            try expect(task?.links == expected && receipt.linked == expected.count
+                && rows.filter { $0.category != .tasks }.allSatisfy { $0.links.isEmpty },
+                "J62 ambiguous endpoint must not create an edge in either direction: \(scenario)")
+        }
+        print("PASS J62 preserve endpoint identity across concurrent edits and pending reminder name collisions")
+    }
+
+    static func projectEvidence(_ root: URL) throws {
+        let base = root.appendingPathComponent("project-evidence")
+        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let folder = base.appendingPathComponent("memory")
+        let memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let minutes = DreamEvidence(ref: DreamInputs.reference("materials", "minutes"), source: "materials",
+            date: now.addingTimeInterval(-10), title: "B+ 公司纪要", text: "岚栖机器人复核样机，岩序装备确认回款，另有理想项目。", mine: nil)
+        let other = DreamEvidence(ref: DreamInputs.reference("materials", "battery"), source: "materials",
+            date: now.addingTimeInterval(-5), title: "电池测试", text: "确认电池的理想工作温度。", mine: nil)
+        let input = [minutes, other]
+        let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+            replay: false, rows: input, history: DreamHistory(), materialScope: Set(input.map(\.ref)), allowed: { true })
+        func project(_ title: String) -> Object {
+            ["tool": "memory_create", "arguments": ["category": "projects", "title": title, "body": "初筛"],
+             "evidence": ["e1"]]
+        }
+        func task(_ text: String, _ key: String = "e1") -> Object {
+            ["tool": "todo_create", "arguments": ["text": text], "evidence": [key]]
+        }
+        let edits = [
+            project("岚栖机器人"), project("岩序装备"), project("理想"), project("小鹏"), project("理想汽车"),
+            project("P"), project("甲"),
+            task("复核岚栖机器人样机"), task("跟进岩序装备回款"), task("确认电池的理想工作温度", "e2"),
+            task("复核电池的理想工作温度"), task("确认电池工作温度", "e2"), task("联系岚栖"),
+            task("复核岩序装备参数", "e2"), task("比较岚栖机器人与岩序装备"), task("【理想】复核报价"),
+            task("比较岚栖机器人与理想"), task("对比小鹏和岚栖机器人"), task("比较岚栖机器人与【理想】"),
+            task("核对理想汽车合同"), task("比较理想汽车与理想"),
+            task("比较【P】与岚栖机器人"), task("比较【甲】与岚栖机器人"),
+        ]
+        let response: Object = ["summary": "B+ 纪要", "edits": edits, "relations": []]
+        let receipt = try installProjectResponse(response, in: pass)
+        let rows = MemoryStore(folder: folder).allRecords
+        let projects = Dictionary(uniqueKeysWithValues: rows.filter { $0.category == .projects }.map { ($0.title, $0.id) })
+        let expected = ["复核岚栖机器人样机": "岚栖机器人", "跟进岩序装备回款": "岩序装备",
+                        "【理想】复核报价": "理想", "核对理想汽车合同": "理想汽车"]
+        let tasks = rows.filter { $0.category == .tasks }
+        try expect(tasks.count == 16 && receipt.linked == expected.count, "J62 one project per minutes follow-up")
+        for row in tasks {
+            let links = expected[row.title].flatMap { projects[$0] }.map { [$0] } ?? []
+            try expect(row.links == links, "J62 source-specific persisted links for \(row.title)")
+        }
+        print("PASS J62 same minutes, different sources in one batch, ordinary words, short and ambiguous names")
     }
 
     // MARK: - Gate A: Exposure Verification & Epistemic Integrity

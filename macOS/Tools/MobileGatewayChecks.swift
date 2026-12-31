@@ -552,7 +552,9 @@ private struct MobileCheckFailure: Error { let reason: String }
         let invalid = try? await rpc("memory.update", ["memory_id": personID, "patch": ["people_group": "unknown"]], base: 2)
         try check(invalid == nil && memory.records.first?.peopleGroup == .friends, "unknown people groups never overwrite a saved group")
 
-        let chat = ChatLog(entries: [Entry(user: true, text: "Question"), Entry(user: false, text: "Answer")])
+        let question = Entry(user: true, text: "Question", attachments: ["对照.csv"],
+                             attachmentBookmarks: [Data("local-only".utf8)])
+        let chat = ChatLog(entries: [question, Entry(user: false, text: "Answer")])
         app.desk.chats = [chat]
         app.pending = chat.id
         try sync.refresh()
@@ -568,6 +570,10 @@ private struct MobileCheckFailure: Error { let reason: String }
         }
         let history = try await rpc("chat.get", ["chat_id": chat.id.uuidString, "limit": 1])
         try check((history["entries"] as? [MobileJSON])?.first?["tools"] as? [String] == tools, "native paginated chat includes ordered tool names")
+        let prior = try await rpc("chat.get", ["chat_id": chat.id.uuidString, "before_seq": 2])
+        let sent = (prior["entries"] as? [MobileJSON])?.first
+        try check(sent?["attachments"] as? [String] == ["对照.csv"] && sent?["attachmentBookmarks"] == nil,
+                  "chat history sends attachment names without local bookmarks")
 
         try check((snapshot["work_sessions"] as? [MobileJSON])?.isEmpty == true, "Work sessions stay off the phone")
         _ = try await rpc("todo.delete", ["todo_id": local.id.uuidString], base: 3)

@@ -43,6 +43,42 @@ extension TranscriptFile {
     }
 }
 
+/// Both transcript renderers pass a message and slot, never a path supplied by
+/// the reader. Only the desktop entry holds the original file's bookmark.
+struct SentAttachmentPreview: Identifiable {
+    let id: URL
+    let file: TranscriptFile
+
+    @MainActor init?(_ entry: Entry, at index: Int, app: JarvisStore) {
+        guard entry.user, let attachment = entry.attachment(at: index), let url = attachment.url else {
+            app.flash(app.t("找不到此附件的原件，请重新添加附件。", "Original unavailable. Please attach the file again."), kind: .warning)
+            return nil
+        }
+        let reference = TranscriptFile(path: attachment.name, location: "", attachment: attachment)
+        guard reference.previewable else {
+            app.flash(app.t("暂不支持预览此格式。", "This file format cannot be previewed."), kind: .warning)
+            return nil
+        }
+        guard let original = reference.regular(in: url.deletingLastPathComponent()),
+              FileManager.default.isReadableFile(atPath: original.path) else {
+            app.flash(app.t("无法读取附件，请检查文件位置和读取权限。", "Check the file location and read permissions."), kind: .warning)
+            return nil
+        }
+        id = original
+        file = reference
+    }
+}
+
+extension View {
+    func sentAttachmentPreview(_ selection: Binding<SentAttachmentPreview?>, english: Bool) -> some View {
+        deskSheet(item: selection) { original in
+            ChatFilePreview(file: original.file, root: original.id.deletingLastPathComponent(), en: english,
+                            materialName: original.file.path, dismiss: { selection.wrappedValue = nil })
+                .id(original.id).sheetBounds(width: 980, height: 720)
+        }
+    }
+}
+
 struct ChatFilePreview: View {
     let file: TranscriptFile
     let root: URL
@@ -107,10 +143,22 @@ struct ChatFilePreview: View {
                 else if let html {
                     if ["mmd","mermaid"].contains(file.ext) { ChatDiagram(source:html,en:en,large:true) }
                     else if ["md","markdown"].contains(file.ext) { DeskScrollView {WorkReply(source:html,english:en).padding(12).environment(\.chatMediaRoot,materialName == nil ? (markdownFolder ?? root) : nil).environment(\.chatProjectRoots,remote == nil && materialName == nil ? [root] : []).environment(\.chatRemoteContext,remoteMarkdown)} }
-                    else if file.plain {DeskScrollView([.horizontal,.vertical]) { Text(verbatim:html).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12) }}
+                    else if file.plain {
+                        DeskScrollView([.horizontal,.vertical]) {
+                            Text(verbatim:html).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12)
+                                #if JARVIS_TODO_WINDOW_TEST
+                                .windowTarget("preview-content-" + html)
+                                #endif
+                        }
+                    }
                     else {WorkPreview(html:html)}
                 }
-                else if failed { ContentUnavailableView(en ? "Preview unavailable" : "无法预览此文件",deskIcon:"doc.questionmark") }
+                else if failed {
+                    ContentUnavailableView(en ? "Preview unavailable" : "无法预览此文件",deskIcon:"doc.questionmark")
+                        #if JARVIS_TODO_WINDOW_TEST
+                        .windowTarget("preview-failed")
+                        #endif
+                }
                 else { ProgressView() }
             }.frame(maxWidth:.infinity,maxHeight:.infinity).clipShape(.rect(cornerRadius:10))
             if html != nil && !file.plain { Text(WorkPreview.note(en)).deskFont(.caption).foregroundStyle(.secondary) }

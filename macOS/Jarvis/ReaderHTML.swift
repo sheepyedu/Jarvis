@@ -137,7 +137,13 @@ struct ReaderRow: Equatable, Sendable {
         var body = ""
         if user {
             if let attachments, !attachments.isEmpty {
-                body += "<div class=\"meta\">\(ReaderHTML.icon(.paperclip)) \(ReaderHTML.escape(attachments.joined(separator: " · ")))</div>"
+                body += #"<div class="files sent-files">"#
+                for (index, name) in attachments.enumerated() {
+                    let label = ReaderHTML.escape(name)
+                    let hint = (en ? "Preview attachment" : "预览附件") + " · " + label
+                    body += #"<div class="chip"><button type="button" data-action="attachment" data-value="\#(index)" aria-label="\#(hint)" title="\#(hint)">\#(ReaderHTML.icon(.paperclip))<span>\#(label)</span></button></div>"#
+                }
+                body += "</div>"
             }
             body += ReaderHTML.user(text, en: en)
         }

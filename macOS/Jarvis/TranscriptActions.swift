@@ -156,6 +156,7 @@ enum TranscriptQuote {
 struct TranscriptFile: Equatable, Identifiable, Sendable {
     let path: String
     let location: String
+    var attachment: Entry.Attachment? = nil
     var id: String { path + location }
 
     // A user can attach one file directly under their home directory without
@@ -216,6 +217,16 @@ struct TranscriptFile: Equatable, Identifiable, Sendable {
         guard root.isFileURL, root.host?.isEmpty != false else { return nil }
         let base = root.standardizedFileURL
         let manager = FileManager.default
+        // A sent file authorizes only the bookmarked original, never its directory.
+        // Revalidate it on every preview read, including when its parent is ~.
+        if let attachment {
+            guard attachment.name == path, let url = attachment.url,
+                  url.deletingLastPathComponent().standardizedFileURL == base,
+                  (try? url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true,
+                  (try? manager.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeRegular
+            else { return nil }
+            return url
+        }
         if let selectedAttachment {
             guard selectedAttachment.isFileURL, selectedAttachment.host?.isEmpty != false,
                   selectedAttachment.lastPathComponent == path,

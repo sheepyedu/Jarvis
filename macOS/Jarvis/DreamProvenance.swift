@@ -42,6 +42,11 @@ extension MemoryRecord {
 }
 
 extension JournalTodo {
+    static func provenanceRefs(_ source: String) -> [String] {
+        guard source.hasPrefix("Dreaming · ") else { return [] }
+        return source.matches(of: #/\b[0-9a-f]{24}\b/#).map { String($0.0) }
+    }
+
     /// TodoFact uses the full digest. The timeline uses the first 12 bytes of
     /// the same source/key digest. A synthetic task mirror has a different key
     /// and must resolve through its explicit task link instead.
@@ -52,9 +57,7 @@ extension JournalTodo {
         }
         for proof in proofs ?? [] {
             if proof.appID == "jarvis" {
-                if proof.summary.hasPrefix("Dreaming · ") {
-                    refs += proof.summary.matches(of: #/\b[0-9a-f]{24}\b/#).map { String($0.0) }
-                }
+                refs += Self.provenanceRefs(proof.summary)
             } else if proof.id.wholeMatch(of: #/[0-9a-f]{64}|[0-9a-f]{24}/#) != nil {
                 refs.append(String(proof.id.prefix(24)))
             }

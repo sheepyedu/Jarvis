@@ -22,6 +22,7 @@ struct ReaderHistory: View {
     @State private var bottom = 0
     @State private var destination: URL?
     @State private var preview: Preview?
+    @State private var attachment: SentAttachmentPreview?
     @State private var team: Team?
     @State private var inspectingAgent: AgentLaunch?
     @State private var agentNotes = [UUID: String]()
@@ -152,6 +153,7 @@ struct ReaderHistory: View {
             edge = false
             destination = nil
             preview = nil
+            attachment = nil
             team = nil
             inspectingAgent = nil
             updateAgentNotes()
@@ -170,6 +172,7 @@ struct ReaderHistory: View {
         .onReceive(NotificationCenter.default.publisher(for: .revealJarvisReply)) { note in
             if let route, note.object as? ReplyDestination == route { bottom += 1 }
         }
+        .sentAttachmentPreview($attachment, english: app.english)
         .deskSheet(item: $preview) { value in
             WorkPreviewSheet(html: value.source, english: app.english, diagram: value.diagram)
         }
@@ -226,6 +229,9 @@ struct ReaderHistory: View {
         let streaming = event.id == "live" && (voice || waiting)
         guard entry != nil || streaming else { return }
         switch event.action {
+        case "attachment":
+            guard let entry, entry.user, let index = Int(value) else { return }
+            attachment = SentAttachmentPreview(entry, at: index, app: app)
         case "copy": copy(value)
         case "message": if let entry { copy(entry.text) }
         case "task": if let entry { app.tasks(entry.text, origin: entry) }

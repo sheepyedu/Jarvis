@@ -430,7 +430,7 @@ struct DailyKeyEvent: Codable, Equatable, Identifiable, Sendable {
     var detail: String
     var projectTitle: String? = nil
     var projectID: UUID? = nil
-    var epistemicKind: MemoryEpistemicKind = .fact
+    var epistemicKind: MemoryEpistemicKind?
     var refs: [String] = []
     var sources: [String] = []
     var recordID: UUID? = nil
@@ -449,7 +449,7 @@ extension DailyKeyEvent {
         detail = try c.decodeIfPresent(String.self, forKey: .detail) ?? ""
         projectTitle = try c.decodeIfPresent(String.self, forKey: .projectTitle)
         projectID = try c.decodeIfPresent(UUID.self, forKey: .projectID)
-        epistemicKind = try c.decodeIfPresent(MemoryEpistemicKind.self, forKey: .epistemicKind) ?? .fact
+        epistemicKind = try c.decodeIfPresent(MemoryEpistemicKind.self, forKey: .epistemicKind)
         refs = try c.decodeIfPresent([String].self, forKey: .refs) ?? []
         sources = try c.decodeIfPresent([String].self, forKey: .sources) ?? []
         recordID = try c.decodeIfPresent(UUID.self, forKey: .recordID)

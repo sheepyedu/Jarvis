@@ -32,6 +32,20 @@ struct TaskPair: Codable, Equatable {
     }
 }
 
+extension PersonalDesk {
+    /// Detach by identity. A task owns generated reminders, but a native
+    /// reminder must outlive its card without immediately creating it again.
+    mutating func detachTasks(_ ids: Set<UUID>) {
+        let pairs = (taskPairs ?? []).filter { ids.contains($0.task) }
+        let native = Set(pairs.filter(\.fromTodo).map(\.todo))
+        let generated = Set(pairs.filter { !$0.fromTodo }.map(\.todo))
+        for i in todos.indices where native.contains(todos[i].id) { todos[i].suppressMemoryMirror = true }
+        todos.removeAll { generated.contains($0.id) }
+        removePlanReferences(to: generated)
+        taskPairs?.removeAll { ids.contains($0.task) }
+    }
+}
+
 extension MemoryRecord {
     var isOpenTask: Bool { category == .tasks && !isFrozen && state < 4 }
 
@@ -380,14 +394,24 @@ enum TaskSync {
 
     /// A pending project cannot be accepted after new work was linked.
     /// Drop the outdated suggestion even if the user closes that work later.
-    static func clearObsoleteSuggestions(_ rows: inout [MemoryRecord]) -> Bool {
+    static func clearObsoleteSuggestions(_ rows: inout [MemoryRecord], openWorkIn graph: [MemoryRecord]? = nil) -> Bool {
         guard rows.contains(where: { $0.finishProposal != nil }) else { return false }
-        lazy var links = OpenTaskLinks(openTasks: rows.lazy.filter(\.isOpenTask))
+        // Normally the graph is the collection being edited. When invalidating
+        // a pre-merge suggestion, both link directions belong to the final graph.
+        lazy var links = OpenTaskLinks(openTasks: (graph ?? rows).lazy.filter(\.isOpenTask))
+        lazy var finalProjects = graph.map { records in
+            Dictionary(uniqueKeysWithValues: records.lazy.filter { $0.category == .projects }.map { ($0.id, $0) })
+        }
+        func blocked(_ project: MemoryRecord) -> Bool {
+            guard let finalProjects else { return links.blocksCompletion(of: project) }
+            guard let current = finalProjects[project.id] else { return false }
+            return links.blocksCompletion(of: current)
+        }
         var changed = false
         for i in rows.indices where !rows[i].isFrozen && rows[i].finishProposal != nil {
             let row = rows[i]
             if (row.category == .tasks && row.state >= 4)
-                || (row.category == .projects && (row.state >= 3 || links.blocksCompletion(of: row))) {
+                || (row.category == .projects && (row.state >= 3 || blocked(row))) {
                 rows[i].finishProposal = nil
                 changed = true
             }

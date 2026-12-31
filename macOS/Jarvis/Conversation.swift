@@ -902,6 +902,35 @@ extension Entry {
     }
 }
 
+private struct SentAttachments: View {
+    let item: Entry
+    let labels: [String]
+    @EnvironmentObject private var app: JarvisStore
+    @State private var preview: SentAttachmentPreview?
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            ForEach(labels.indices, id: \.self) { index in
+                Button { preview = SentAttachmentPreview(item, at: index, app: app) } label: {
+                    HStack(spacing: 5) {
+                        Image(deskIcon: "paperclip")
+                            #if JARVIS_TODO_WINDOW_TEST
+                            .windowTarget("clip-\(item.id)-\(index)")
+                            #endif
+                        Text(verbatim: labels[index]).lineLimit(2).truncationMode(.middle)
+                            #if JARVIS_TODO_WINDOW_TEST
+                            .windowTarget("name-\(item.id)-\(index)")
+                            #endif
+                    }.padding(.vertical, 3).contentShape(Rectangle())
+                }
+                .deskButtonCursors(.plain).foregroundStyle(.tint).deskFont(.caption)
+                .help(app.t("预览附件", "Preview attachment") + " · " + labels[index])
+            }
+        }
+        .sentAttachmentPreview($preview, english: app.english)
+    }
+}
+
 struct ChatEntryView: View {
     let item: Entry
     var isLatest = true
@@ -925,8 +954,7 @@ struct ChatEntryView: View {
         VStack(alignment: item.user ? .trailing : .leading, spacing: 7) {
             if item.user {
                 if let labels = item.attachments, !labels.isEmpty {
-                    Label(labels.joined(separator: "  ·  "), deskIcon: "paperclip").lineLimit(2).deskFont(.caption)
-                        .foregroundStyle(.secondary)
+                    SentAttachments(item: item, labels: labels)
                 }
                 FoldableMessage(item: item, english: app.english).id(item.id)
                     .padding(.vertical, 11).padding(.horizontal, 16)

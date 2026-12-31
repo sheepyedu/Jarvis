@@ -37,6 +37,7 @@ import Foundation
             try await ModelInputHookChecks.run(root)
             try await HookObservationChecks.run(root)
             if CommandLine.arguments.contains("--hooks-only") { return }
+            try await sentAttachments(root.appendingPathComponent("attachments"))
         }
         if CommandLine.arguments.contains("--recovery-only") {
             try TransactionChecks.run(root: root)
@@ -123,6 +124,49 @@ import Foundation
         try await authorization(root: root.appendingPathComponent("revoke"))
         print("PASS: evidence windows, edits, dispatch, stdio, initial memories, resume, reviews and scope")
     }
+
+    @MainActor static func sentAttachments(_ root: URL) async throws {
+        let desktop = root.appendingPathComponent("desktop")
+        let app = JarvisStore(dataFolder: desktop)
+        app.homeAccess = .selected
+        app.chatInput.agent = .codex
+        app.chatInput.options = .standard(.codex)
+        let a = root.appendingPathComponent("A/对照.csv")
+        let b = root.appendingPathComponent("B/对照.csv")
+        for (url, row) in [(a, "青禾,31"), (b, "冬桐,12")] {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(row.utf8).write(to: url)
+        }
+        for files in [[a], [b, a]] {
+            app.chatInput.attach(files)
+            app.draft = "WORKER_CODEX"
+            app.send(records: [])
+            for _ in 0..<300 where app.chatInput.pendingTransfers > 0 || app.pending != nil {
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            guard app.chatInput.pendingTransfers == 0, app.chatInput.files.isEmpty, app.pending == nil, app.failed == nil,
+                  app.activeChat?.entries.last?.text == "HOME_FIXTURE" else { throw WorkIssue.noAnswer }
+        }
+        let saved = JarvisStore(dataFolder: desktop)
+        saved.openChat(app.chatID)
+        let entries = saved.activeChat?.entries ?? []
+        // A bookmark may resolve /var as /private/var. Compare the files themselves.
+        func sameFile(_ actual: URL?, _ expected: URL) -> Bool {
+            var left = stat(), right = stat()
+            guard let actual, stat(actual.path, &left) == 0, stat(expected.path, &right) == 0 else { return false }
+            return left.st_dev == right.st_dev && left.st_ino == right.st_ino
+        }
+        guard entries.count == 4, entries[0].attachments == ["对照.csv"],
+              entries[2].attachments == ["对照.csv", "对照.csv"],
+              sameFile(entries[0].attachment(at: 0)?.url, a),
+              sameFile(entries[2].attachment(at: 0)?.url, b),
+              sameFile(entries[2].attachment(at: 1)?.url, a) else { throw WorkIssue.failed }
+        var temporary = Entry(user: true, text: "")
+        temporary.setAttachments([a, b], temporary: [a], pastedImage: "粘贴图片")
+        precondition(temporary.attachment(at: 0) == nil && sameFile(temporary.attachment(at: 1)?.url, b))
+        print("PASS J37 sent attachments survive replies and reload, including duplicate filenames and temporary slots")
+    }
+
 
     @MainActor static func homeDelivery(_ root: URL) async throws {
         precondition(WorkBridge.resolve("codex")?.hasSuffix("mock-assistant") == true)

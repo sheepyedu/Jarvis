@@ -769,56 +769,13 @@ extension DreamPass {
                 var copy = self
                 copy.app = desk
                 copy.library = store
-                var receipt = try copy.commit(draft, history: &current, assetsLibrary: liveLibrary, parsedSectors: &committedSectors)
+                var receipt = try copy.commit(draft, history: &current, assetsLibrary: liveLibrary,
+                                              syncTasks: app.taskObserver != nil && !replay, parsedSectors: &committedSectors)
                 #if JARVIS_SANDBOX
                 // Daily/late and review ordering compare this stamp to report generation.
                 receipt.saved = SandboxRuntime.shared.now()
                 #endif
-                // Include newly promoted reminders in the same atomic receipt, not a later model turn.
-                if app.taskObserver != nil && !replay {
-                    let prior = Set(desk.desk.todos.map(\.id))
-                    var rows = store.allRecords
-                    var snapshot = desk.desk
-                    if TaskSync.reconcile(&rows, &snapshot, at: end) {
-                        guard rows == store.allRecords || store.commitConsolidation(rows) else {
-                            throw MemoryTools.Issue.unavailable
-                        }
-                        desk.desk = snapshot
-                        let extra = snapshot.todos.map(\.id).filter { !prior.contains($0) }
-                        if !extra.isEmpty {
-                            receipt.addedTodos += extra.count
-                            receipt.newTodoIDs = (receipt.newTodoIDs ?? []) + extra
-                        }
-                    }
-                }
                 if !materialScope.isEmpty {
-                    // A material preview can inform a task even when that task
-                    // cites another source. Persist exposure independently.
-                    let prior = Dictionary(uniqueKeysWithValues: app.desk.todos.map { ($0.id, $0) })
-                    var view = desk.desk
-                    var touched = Set<UUID>()
-                    for i in view.todos.indices where view.todos[i] != prior[view.todos[i].id] {
-                        touched.insert(view.todos[i].id)
-                        var proofs = view.todos[i].proofs ?? []
-                        for ref in materialScope.sorted() where !proofs.contains(where: { $0.id == ref }) {
-                            proofs.append(TodoProof(id: ref, appID: MaterialDream.source, date: end,
-                                                    summary: "materials#" + ref, excerpt: "", mine: nil))
-                        }
-                        view.todos[i].proofs = proofs
-                    }
-                    if view.todos != desk.desk.todos { desk.desk = view }
-                    // A task mirror may have been created before its to-do
-                    // received proof tags in this same transaction.
-                    let mirrors = Set((view.taskPairs ?? []).filter { $0.createdTask == true && touched.contains($0.todo) }.map(\.task))
-                    if !mirrors.isEmpty {
-                        var rows = store.allRecords
-                        for i in rows.indices where mirrors.contains(rows[i].id) {
-                            rows[i].exposedSources = materialScope.union(rows[i].exposedSources ?? []).sorted()
-                        }
-                        guard rows == store.allRecords || store.commitConsolidation(rows) else {
-                            throw MemoryTools.Issue.unavailable
-                        }
-                    }
                     current.heldRefs?.subtract(materialScope)
                     if current.materialLengths == nil { current.materialLengths = [:] }
                     for row in page { current.materialLengths?[row.ref] = row.text.count }
@@ -928,16 +885,160 @@ extension DreamPass {
         return output
     }
 
+    /// Names can collide with a short ID or be reassigned while the model is
+    /// working. An endpoint must denote a single identity across both views.
+    private func relationTargets(_ relations: [[String]], rows: [MemoryRecord]) -> [String: UUID] {
+        let names = Set(relations.joined())
+        guard !names.isEmpty else { return [:] }
+        var claims = [String: Set<UUID>]()
+        for name in names {
+            if let id = records[name]?.id { claims[name, default: []].insert(id) }
+            if let id = UUID(uuidString: name) { claims[name, default: []].insert(id) }
+        }
+        for row in records.values where names.contains(row.title) { claims[row.title, default: []].insert(row.id) }
+        for row in rows where names.contains(row.title) { claims[row.title, default: []].insert(row.id) }
+        return claims.compactMapValues { $0.count == 1 ? $0.first : nil }
+    }
+
+    private static func soleProject(in title: String, projects: [MemoryRecord]) -> MemoryRecord? {
+        func bounded(_ name: String) -> Bool {
+            let adjacent = name.count < 4 ? #"[\p{L}\p{N}_]"# : "[a-zA-Z0-9_]"
+            let pattern = "(?<!\(adjacent))" + NSRegularExpression.escapedPattern(for: name) + "(?!\(adjacent))"
+            return title.range(of: pattern, options: .regularExpression) != nil
+        }
+        let mentions = projects.filter { project in
+            let name = project.title
+            return !name.isEmpty && title.contains(name) && (name.count > 1 || bounded(name))
+        }
+        guard let project = mentions.max(by: { $0.title.count < $1.title.count }) else { return nil }
+        let name = project.title
+        if mentions.count > 1 {
+            // A short name inside a longer one is not a second mention. If it
+            // occurs separately too, ambiguity wins before applying word boundaries.
+            let spans = title.ranges(of: name)
+            for other in mentions where other.id != project.id {
+                guard other.title != name, title.ranges(of: other.title).allSatisfy({ part in
+                    spans.contains { $0.lowerBound <= part.lowerBound && part.upperBound <= $0.upperBound }
+                }) else { return nil }
+            }
+        }
+        // A delimited single character can veto a guess, never justify one.
+        return name.count >= 2 && bounded(name) ? project : nil
+    }
+
+    /// Only newly created mirrors lack an ordinary record revision. Reused
+    /// task cards go through the same checked edit path as other records.
+    private func linkNewTodoMirrors(in rows: inout [MemoryRecord], desk: PersonalDesk, draft: Draft,
+                                    receipt: inout DreamEntry, owned: [UUID: String], citations: [UUID: Set<String>]) {
+        guard let ids = receipt.newTodoIDs, !ids.isEmpty else { return }
+        let added = Set(ids)
+        var mirrors = [UUID: TaskPair]()
+        for pair in desk.taskPairs ?? [] where pair.createdTask == true && added.contains(pair.todo) {
+            mirrors[pair.task] = pair
+        }
+        guard !mirrors.isEmpty else { return }
+        let protected = Set(records.values.filter { $0.isPrivate || $0.isFrozen }.map(\.id))
+        let projects = library.allRecords.filter { row in
+            // The display receipt omits review-only writes and finish proposals.
+            // Check the committed version before TaskSync clears obsolete proposals.
+            row.category == .projects && !row.isFrozen && !row.isPrivate && !protected.contains(row.id)
+                && owned[row.id] == AssistantEdits.revision(row)
+        }
+        // Eligibility and ambiguity are different questions. Editing, renaming
+        // or deleting a competing project cannot turn a comparison into a match.
+        var mentions = records.values.filter { $0.category == .projects && !$0.isFrozen && !$0.isPrivate }
+        let initial = Dictionary(uniqueKeysWithValues: mentions.map { ($0.id, $0.title) })
+        mentions += library.allRecords.filter {
+            $0.category == .projects && !$0.isFrozen && !$0.isPrivate && initial[$0.id] != $0.title
+        }
+        let writable = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0) })
+        let relations = draft.response["relations"] as? [[String]] ?? []
+        let targets = relationTargets(relations, rows: rows)
+        let byName = Dictionary(grouping: rows, by: \.title)
+        for i in rows.indices {
+            guard let pair = mirrors[rows[i].id], !rows[i].isFrozen, !rows[i].isPrivate else { continue }
+            let title = rows[i].title
+            guard byName[title]?.count == 1 else { continue }
+            let named = Set(relations.filter { $0.count == 2 && $0.contains(title) }.flatMap { $0 }).subtracting([title])
+            let matches: [MemoryRecord]
+            if named.isEmpty {
+                // Exposure to the same batch is not a citation. Short names embedded
+                // in other words ("理想工作温度", "MAIL") are ambiguous even in one file.
+                guard let refs = citations[pair.todo], !refs.isEmpty,
+                      let mention = Self.soleProject(in: title, projects: mentions),
+                      let project = writable[mention.id], project.title == mention.title, project.state < 3,
+                      byName[project.title]?.count == 1,
+                      let evidence = citations[project.id], !refs.isDisjoint(with: evidence) else { continue }
+                matches = [project]
+            } else {
+                // The pending endpoint belongs to todo_create, not an old card
+                // that has since given up the name. A real ID still takes part
+                // in disambiguation, and the current name must be unique above.
+                if let id = records[title]?.id ?? UUID(uuidString: title), id != pair.task { continue }
+                let explicit = Set(named.compactMap { targets[$0] })
+                matches = projects.filter { explicit.contains($0.id) }
+            }
+            for project in matches where !rows[i].links.contains(project.id) && !project.links.contains(rows[i].id) {
+                rows[i].links.append(project.id)
+                rows[i].appendChange(MemoryChangeEntry(at: end, kind: .linked, actor: .dreaming,
+                    summary: app.t("新增关联项目", "Linked project"), after: project.title, source: "Dreaming"))
+                receipt.linked += 1
+            }
+        }
+        _ = TaskSync.clearObsoleteSuggestions(&rows)
+    }
+
+    /// Project reminders and their evidence together on the shadow stores.
+    /// Only the ordinary edit phase resolves the model's new relations.
+    private func synchronizeTasks(receipt: inout DreamEntry, enabled: Bool, originalTodos: [JournalTodo],
+                                  link: (inout [MemoryRecord], PersonalDesk, inout DreamEntry) -> Void = { _, _, _ in }) throws {
+        guard enabled || !materialScope.isEmpty else { return }
+        let before = library.allRecords
+        var rows = before
+        var desk = app.desk
+        if enabled, TaskSync.reconcile(&rows, &desk, at: end) {
+            link(&rows, desk, &receipt)
+            let prior = Set(app.desk.todos.map(\.id))
+            let extra = desk.todos.map(\.id).filter { !prior.contains($0) }
+            if !extra.isEmpty {
+                receipt.addedTodos += extra.count
+                receipt.newTodoIDs = (receipt.newTodoIDs ?? []) + extra
+            }
+        }
+        if !materialScope.isEmpty {
+            // An approved preview may inform a reminder independently of its citations.
+            let prior = Dictionary(uniqueKeysWithValues: originalTodos.map { ($0.id, $0) })
+            let refs = materialScope.sorted()
+            var touched = Set<UUID>()
+            for i in desk.todos.indices where desk.todos[i] != prior[desk.todos[i].id] {
+                touched.insert(desk.todos[i].id)
+                var proofs = desk.todos[i].proofs ?? []
+                for ref in refs where !proofs.contains(where: { $0.id == ref }) {
+                    proofs.append(TodoProof(id: ref, appID: MaterialDream.source, date: end,
+                                            summary: "materials#" + ref, excerpt: "", mine: nil))
+                }
+                desk.todos[i].proofs = proofs
+            }
+            let mirrors = Set((desk.taskPairs ?? []).filter { $0.createdTask == true && touched.contains($0.todo) }.map(\.task))
+            for i in rows.indices where mirrors.contains(rows[i].id) {
+                rows[i].exposedSources = materialScope.union(rows[i].exposedSources ?? []).sorted()
+            }
+        }
+        guard rows == before || library.commitConsolidation(rows) else { throw AssistantEdits.Failure.storage }
+        if desk != app.desk { app.desk = desk }
+    }
+
     func commit(_ draft: Draft, history: inout DreamHistory) throws -> DreamEntry {
         var sectors = [IndustrySector]()
-        return try commit(draft, history: &history, assetsLibrary: nil, parsedSectors: &sectors)
+        return try commit(draft, history: &history, assetsLibrary: nil, syncTasks: false, parsedSectors: &sectors)
     }
 
     private func commit(_ draft: Draft, history: inout DreamHistory, assetsLibrary: MemoryStore?,
-                        parsedSectors: inout [IndustrySector]) throws -> DreamEntry {
+                        syncTasks: Bool, parsedSectors: inout [IndustrySector]) throws -> DreamEntry {
         try Task.checkCancellation()
         guard allowed(), app.homeAccess == .full else { throw MemoryTools.Issue.unavailable }
         let assetStore = assetsLibrary ?? library
+        let originalTodos = materialScope.isEmpty ? [] : app.desk.todos
         var entry = draft.entry
         if let plan=discovery?.plan,plan.review {
             entry.inserted=plan.written.compactMap{records[$0]?.id.uuidString}
@@ -955,8 +1056,8 @@ extension DreamPass {
                 return IdentityReview(left:left,right:right,verdict:verdict,reason:String(MemoryTools.excerpt(reason).prefix(380)))
             }
         }
-        let originals = Dictionary(uniqueKeysWithValues: records.values.map { ($0.id, AssistantEdits.revision($0)) })
-        var owned = originals
+        var owned = Dictionary(uniqueKeysWithValues: records.values.map { ($0.id, AssistantEdits.revision($0)) })
+        var citations = [UUID: Set<String>]()
         var changeEntries = [UUID: [MemoryChangeEntry]]()
         var exposedTouchedIDs = Set<UUID>()
         func noteChange(_ id: UUID, _ item: MemoryChangeEntry) {
@@ -967,6 +1068,15 @@ extension DreamPass {
                 let result = try AssistantEdits.apply(
                     name: name, args: args, app: app, memories: library, dreaming: true, eventTime: at)
                 guard let id = result["id"] as? String, result["changed"] as? Bool == true else { return nil }
+                if let uuid = UUID(uuidString: id), name == "todo_create" || args["category"] as? String == "projects"
+                    || beforeRow?.category == .projects {
+                    // Use this edit's bound provenance, never historical or batch-wide exposure.
+                    if let source = args["source"] as? String {
+                        citations[uuid, default: []].formUnion(JournalTodo.provenanceRefs(source))
+                    } else if materialScope.count == 1 && name.hasSuffix("_create") {
+                        citations[uuid] = materialScope
+                    }
+                }
                 if name == "memory_create" { entry.inserted.append(id) }
                 if name == "memory_update" { entry.updated.append(id) }
                 if name.hasPrefix("memory_"), let uuid = UUID(uuidString: id) {
@@ -1118,6 +1228,7 @@ extension DreamPass {
                 let suggested=patch["done"] as? Bool==true || (args["state"] as? Int ?? 0)>=terminal
                 if tracked,let latest=ev.map(\.date).max(),latest<=end,patch["read"] as? Bool==true || suggested {
                     verified[row.id]=latest
+                    if row.category == .projects { citations[row.id, default: []].formUnion(ev.map(\.ref)) }
                 }
                 if tracked && row.state<terminal && suggested {
                     if row.category == .tasks, todos.values.contains(where:{$0.privateTaskID==row.id}) {
@@ -1170,6 +1281,8 @@ extension DreamPass {
                     if !row.source.contains(added) || row.isFrozen { args["source"] = added }
                 }
                 if try perform("memory_update", args, at: ev.map(\.date).max() ?? end, beforeRow: row) != nil {
+                    // An already-cited source can be absent from the persisted patch.
+                    if row.category == .projects { citations[row.id, default: []].formUnion(ev.map(\.ref)) }
                     if args["frozen"] as? Bool == true { entry.frozen += 1 }
                     if restoring && row.isFrozen { entry.reactivatedIDs = (entry.reactivatedIDs ?? []) + [row.id.uuidString] }
                 }
@@ -1222,18 +1335,48 @@ extension DreamPass {
             }
             if changed { app.desk = updated }
         }
-        if let relations = draft.response["relations"] as? [[String]] {
-            let candidates = library.allRecords.filter { row in
-                !row.isFrozen && owned[row.id].map { $0 == AssistantEdits.revision(row) } == true
+        // Resolve the identities before the ordinary relationship pass.
+        // Pair creation and card reuse have different write authority.
+        let added = Set(entry.newTodoIDs ?? [])
+        let beforeSync = library.allRecords
+        try synchronizeTasks(receipt: &entry, enabled: syncTasks, originalTodos: originalTodos) { rows, desk, receipt in
+            linkNewTodoMirrors(in: &rows, desk: desk, draft: draft, receipt: &receipt, owned: owned, citations: citations)
+        }
+        // Advance only revisions still owned before each local write. Never
+        // adopt an external edit just because reconciliation touched its row.
+        func advanceOwned(from before: [MemoryRecord]) {
+            guard before != library.allRecords else { return }
+            let previous = Dictionary(uniqueKeysWithValues: before.map { ($0.id, $0) })
+            for row in library.allRecords {
+                guard let old = previous[row.id], old != row, owned[row.id] == AssistantEdits.revision(old) else { continue }
+                owned[row.id] = AssistantEdits.revision(row)
             }
-            let byName = Dictionary(grouping: candidates, by: \.title)
+        }
+        advanceOwned(from: beforeSync)
+        if let relations = draft.response["relations"] as? [[String]], !relations.isEmpty {
+            let pending = Set(app.desk.todos.filter { added.contains($0.id) }.map(\.text))
+            let reused = Set((app.desk.taskPairs ?? []).filter {
+                added.contains($0.todo) && $0.fromTodo && $0.createdTask != true && $0.muted != true
+            }.map(\.task))
+            let targets = relationTargets(relations, rows: library.allRecords)
+            let protected = Set(records.values.filter { $0.isPrivate || $0.isFrozen }.map(\.id))
+            func endpoint(_ name: String) -> MemoryRecord? {
+                guard let id = targets[name], let row = live(id), row.title == name,
+                      !pending.contains(name) || (reused.contains(id) && !row.isPrivate) else { return nil }
+                return row
+            }
             for pair in relations where pair.count == 2 && pair[0] != pair[1] {
-                guard let a = byName[pair[0]], let b = byName[pair[1]], a.count == 1, b.count == 1,
-                    let row = live(a[0].id), !row.links.contains(b[0].id), !b[0].links.contains(row.id)
-                else { continue }
+                guard let a = endpoint(pair[0]), let b = endpoint(pair[1]),
+                      !a.links.contains(b.id), !b.links.contains(a.id) else { continue }
+                // Keep the task as the source of a reminder's project edge.
+                // All existing-card edits go through the same provenance path.
+                let reverse = a.category == .projects && reused.contains(b.id)
+                let (row, target) = reverse ? (b, a) : (a, b)
+                if reused.contains(row.id), target.category == .projects,
+                   target.isPrivate || protected.contains(target.id) || protected.contains(row.id) { continue }
                 let args: Object = [
                     "id": row.id.uuidString, "expectedRevision": AssistantEdits.revision(row),
-                    "addLinks": [b[0].id.uuidString],
+                    "addLinks": [target.id.uuidString],
                 ]
                 if try perform("memory_update", args, at: end, beforeRow: row) != nil { entry.linked += 1 }
             }
@@ -1264,7 +1407,6 @@ extension DreamPass {
         {
             var rows = library.allRecords
             var bound = Set(rows.compactMap(\.contactKey))
-            var modifiedIDs = Set<UUID>()
             for i in rows.indices {
                 if rows[i].category == .people, entry.inserted.contains(rows[i].id.uuidString),
                    rows[i].contactKey == nil {
@@ -1275,18 +1417,15 @@ extension DreamPass {
                     })
                     if matches.count == 1, let key = matches.first, bound.insert(key).inserted {
                         rows[i].contactKey = key
-                        modifiedIDs.insert(rows[i].id)
                     }
                 }
                 let row = rows[i]
                 if let time=verified[row.id],!row.isFrozen,owned[row.id]==AssistantEdits.revision(row) {
                     if time > (row.reviewedByAgent ?? .distantPast) {
                         rows[i].reviewedByAgent=time
-                        modifiedIDs.insert(row.id)
                     }
                     if let proposal=pending[row.id] {
                         rows[i].finishProposal=proposal
-                        modifiedIDs.insert(row.id)
                     }
                 }
                 if let value = projections[row.id],row.isPrivate,!row.isFrozen,row.category == .tasks,
@@ -1294,7 +1433,6 @@ extension DreamPass {
                       owned[row.id] == AssistantEdits.revision(row),
                       !protectedIDs.contains(where: { records[$0]?.id == row.id }) {
                     rows[i].privateReminder = value
-                    modifiedIDs.insert(row.id)
                     entry.changedTodos += 1
                 }
                 // Deterministic custom-category keyword auto-matching on unclassified unlocked projects.
@@ -1302,6 +1440,7 @@ extension DreamPass {
                    rows[i].category == .projects, !rows[i].isFrozen,
                    !rows[i].isProjectCategoryLocked,
                    rows[i].resolvedProjectCategoryID == ProjectCategory.unclassifiedID,
+                   owned[row.id] == AssistantEdits.revision(row),
                    let matchedID = assetStore.matchCustomProjectCategory(for: rows[i], seeds: categorySeeds),
                    matchedID != ProjectCategory.unclassifiedID
                 {
@@ -1312,7 +1451,6 @@ extension DreamPass {
                         summary: app.english ? "Auto-matched category: \(catName)" : "按关键词自动归类至「\(catName)」",
                         before: app.english ? "Unclassified" : "未分类项目",
                         after: catName, source: "Dreaming"))
-                    modifiedIDs.insert(rows[i].id)
                     entry.updated.append(rows[i].id.uuidString)
                 }
                 if let changes = changeEntries[row.id], !changes.isEmpty {
@@ -1331,26 +1469,27 @@ extension DreamPass {
                             rows[i].appendChange(change)
                         }
                     }
-                    modifiedIDs.insert(row.id)
                 }
                 if exposedTouchedIDs.contains(row.id), !runExposedRefs.isEmpty {
                     let merged = Array(Set((rows[i].exposedSources ?? []) + runExposedRefs)).sorted()
                     if rows[i].exposedSources != merged {
                         rows[i].exposedSources = merged
-                        modifiedIDs.insert(row.id)
                     }
                 }
             }
-            if rows != library.allRecords {
+            // A review or an ordinary relation can introduce a proposal or
+            // open work after the initial task projection.
+            if syncTasks { _ = TaskSync.clearObsoleteSuggestions(&rows) }
+            let previous = library.allRecords
+            if rows != previous {
                 guard library.commitConsolidation(rows) else { throw AssistantEdits.Failure.storage }
-                for row in rows where modifiedIDs.contains(row.id) {
-                    if owned[row.id] != nil { owned[row.id] = AssistantEdits.revision(row) }
-                }
+                advanceOwned(from: previous)
             }
         }
-        let beforeReduce = library.allRecords
+        // Freeze both halves of the synchronized graph before any reduction.
+        var beforeReduce = library.allRecords
+        let beforeDesk = app.desk
         try reduce(draft.response, expected: owned, entry: &entry)
-        // Record .merged audit entries & exposedSources on merged survivors while keeping graphBackup revision consistent.
         if let mergedInto = entry.mergedInto, !mergedInto.isEmpty {
             let survivorIDs = Set(mergedInto.values.compactMap(UUID.init(uuidString:)))
             if !survivorIDs.isEmpty {
@@ -1373,15 +1512,27 @@ extension DreamPass {
                 }
                 if touched && rows != library.allRecords {
                     guard library.commitConsolidation(rows) else { throw AssistantEdits.Failure.storage }
-                    if entry.graphBackup != nil {
-                        entry.graphBackup = DreamGraphBackup(before: beforeReduce, after: rows)
-                    }
                 }
             }
         }
         if discovery?.plan != nil {
             let current=Set(library.allRecords.map{$0.id.uuidString})
             entry.inserted.removeAll{!current.contains($0)}
+        }
+        if beforeReduce != library.allRecords {
+            // A reduction of a task or project itself can redirect a pair, change
+            // privacy or introduce open work on the surviving project. Project
+            // those consequences atomically, without replaying model relations.
+            let removed = Set((entry.mergedIDs ?? []) + (entry.deletedIDs ?? []))
+            if syncTasks && beforeReduce.contains(where: {
+                ($0.category == .tasks || $0.category == .projects) && removed.contains($0.id.uuidString)
+            }) {
+                try synchronizeTasks(receipt: &entry, enabled: true, originalTodos: beforeDesk.todos)
+                // A suggestion invalidated by open work stays invalid in both views.
+                _ = TaskSync.clearObsoleteSuggestions(&beforeReduce, openWorkIn: library.allRecords)
+            }
+            entry.graphBackup = DreamGraphBackup(before: beforeReduce, after: library.allRecords,
+                                                 beforeDesk: beforeDesk, afterDesk: app.desk)
         }
         entry.afterSize=DreamSize(library.allRecords)
         entry.decisions=explain(entry,reviews:reviews)
@@ -1696,7 +1847,7 @@ private extension DreamPass {
                 let rawProjectTitle = (rawEv["projectTitle"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let matchedProject = resolveProject(title: rawProjectTitle)
                     ?? projects.first { title.localizedCaseInsensitiveContains($0.title) || detail.localizedCaseInsensitiveContains($0.title) }
-                let kind = (rawEv["epistemicKind"] as? String).flatMap(MemoryEpistemicKind.parse) ?? .fact
+                let kind = (rawEv["epistemicKind"] as? String).flatMap(MemoryEpistemicKind.parse)
                 let recordID = (rawEv["recordID"] as? String).flatMap(UUID.init(uuidString:)) ?? matchedProject?.id
                 events.append(DailyKeyEvent(
                     at: eventDate, title: String(title.prefix(180)), detail: String(detail.prefix(600)),
@@ -1713,7 +1864,7 @@ private extension DreamPass {
                     return DailyKeyEvent(
                         at: moment.at, title: moment.title, detail: moment.detail,
                         projectTitle: matched?.title, projectID: matched?.id,
-                        epistemicKind: .fact, refs: moment.refs, sources: moment.sources, recordID: matched?.id)
+                        refs: moment.refs, sources: moment.sources, recordID: matched?.id)
                 }
             }
             let digest = DailyMemoryDigest(
@@ -1743,7 +1894,7 @@ private extension DreamPass {
                         return DailyKeyEvent(
                             at: moment.at, title: moment.title, detail: moment.detail,
                             projectTitle: matched?.title, projectID: matched?.id,
-                            epistemicKind: .fact, refs: moment.refs, sources: moment.sources, recordID: matched?.id)
+                            refs: moment.refs, sources: moment.sources, recordID: matched?.id)
                     }
                     let seenTitles = Set(events.map(\.title))
                     for prior in existing?.keyEvents ?? [] where !seenTitles.contains(prior.title) && events.count < 12 {

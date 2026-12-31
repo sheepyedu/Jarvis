@@ -286,6 +286,13 @@ private enum OverviewSubpage: Equatable {
     case allRecent
 }
 
+struct DemoMemoryPage: View {
+    var body: some View {
+        MemoryPage(topic: nil, sample: .constant(false), active: true)
+            .overlay(alignment: .bottomTrailing) { DeskToasts() }
+    }
+}
+
 private struct MemoryPage: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
@@ -315,6 +322,7 @@ private struct MemoryPage: View {
     @State private var compactHeader = false
     @State private var overviewSubpage: OverviewSubpage?
     @State private var showArchiveSheet = false
+    @State private var showDemo = false
     @State private var selected: MemoryRecord?
     @State private var selectedProject: MemoryRecord?
     @State private var jump: TaskDestination?
@@ -401,6 +409,8 @@ private struct MemoryPage: View {
                 .memoryDetailBounds()
             }
         }
+        .environmentObject(app.memoryRuntime)
+        .deskSheet(isPresented: $showDemo, fitsOwner: true) { DemoLibrarySheet() }
         .onChange(of: foreground) { _, active in
             if !active && selectedProject != nil { selectedProject = nil }
         }
@@ -526,7 +536,8 @@ private struct MemoryPage: View {
                 if let target = jump {
                     jump = nil
                     app.taskDestination = target
-                    app.navigate(.topic(.tasks))
+                    if app.isDemo { app.filterLibrary(.tasks) }
+                    else { app.navigate(.topic(.tasks)) }
                 } else {
                     highlighted = nil
                 }
@@ -557,7 +568,8 @@ private struct MemoryPage: View {
                         .deskTypography()
                         .environment(\.deskDimming, dimming)
                         .padding(.horizontal, DeskInsets.side)
-                        .environmentObject(app).environmentObject(store)
+                        .environmentObject(app).environmentObject(store).environmentObject(app.memoryRuntime)
+                        .defaultAppStorage(app.memoryPreferences)
                         .environment(\.colorScheme,scheme).environment(\.locale,app.locale)
                         .environment(\.scenePhase,boardPhase).environment(\.controlActiveState,boardActivity)
                         .accessibilityHidden(!front)
@@ -594,6 +606,8 @@ private struct MemoryPage: View {
                 }
                 .buttonStyle(QuietPill(compact: true))
                 .fixedSize()
+            } else if !app.isDemo && !materials && category == nil {
+                demoButton
             }
 
             if materials {
@@ -657,7 +671,12 @@ private struct MemoryPage: View {
                 DeskMenuSeparator()
             }
             DeskMenuToggle(app.t("仅私密", "Private only"), isOn: $showPrivate)
-            DeskMenuToggle(app.t("查看示例", "Sample library"), isOn: $preview)
+            if !app.isDemo {
+                if category != nil {
+                    DeskMenuAction(app.t("体验测试库", "Try demo"), deskIcon: "testtube.2") { showDemo = true }
+                }
+                DeskMenuToggle(app.t("查看示例", "Sample library"), isOn: $preview)
+            }
         } label: {
             Image(deskIcon: pinned ? "line.3.horizontal.decrease" : "slider.horizontal.3")
                 .foregroundStyle(showPrivate ? app.accent : .secondary)
@@ -846,6 +865,15 @@ private struct MemoryPage: View {
         }
     }
 
+    private var demoButton: some View {
+        Button { showDemo = true } label: {
+            Label(app.t("体验测试库", "Try demo"), deskIcon: "testtube.2")
+        }
+        .buttonStyle(QuietPill(compact: true)).fixedSize()
+        .accessibilityIdentifier("memory.demo")
+        .help(app.t("在独立的临时库里体验虚构数据，退出时清空。", "Explore fictional data in a temporary library cleared on exit."))
+    }
+
     private func topicSubToolbar(results: [MemoryRecord]) -> some View {
         HStack(spacing: 10) {
             if let board, !results.isEmpty || stateFilter != nil || board == .knowledge {
@@ -1013,8 +1041,7 @@ private struct MemoryPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 9)
             HStack(spacing: 12) {
-                Button(app.t("查看示例", "Explore sample")) { preview = true }
-                    .buttonStyle(QuietPill())
+                if !app.isDemo { demoButton }
                 Button {
                     newMemory()
                 } label: {

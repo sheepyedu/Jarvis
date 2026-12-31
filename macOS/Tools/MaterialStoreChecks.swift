@@ -66,6 +66,32 @@ import Foundation
         let file = try await other.dreamFiles().first { $0.record.id == first.record.id }!
         check(file.changedAt == changed.record.updatedAt && file.record == restored.record)
         check(try await other.dreamData(file) == bytes)
+        // Simulate a concurrent index replacement during inspection. The next
+        // copy comes from the same snapshot, but that snapshot cannot grant consent.
+        do {
+            let selected = [file.record, separate.record]
+            let saved = try Data(contentsOf: index)
+            defer { try? saved.write(to: index, options: .atomic) }
+            var inspected = [UUID]()
+            let skipped = try store.preflight(selected) { record, data in
+                let dir = open(root.path, O_RDONLY | O_DIRECTORY)
+                check(dir >= 0 && flock(dir, LOCK_EX | LOCK_NB) == 0)
+                defer { close(dir) }
+                if inspected.isEmpty { try Data("{}".utf8).write(to: index, options: .atomic) }
+                inspected.append(record.id)
+                check(data.count == record.size)
+                return record.id == separate.record.id
+            }
+            check(inspected == selected.map(\.id) && skipped == [separate.record])
+            check(!store.current(selected))
+            await mustFail { _ = try await other.dreamData(file) }
+        }
+        await mustFail { _ = try store.preflight([file.record, changed.record]) { _, _ in preconditionFailure() } }
+        try Data(repeating: 0, count: bytes.count).write(to: file.record.fileURL)
+        await mustFail { _ = try store.preflight([file.record]) { _, _ in preconditionFailure() } }
+        try bytes.write(to: file.record.fileURL)
+        check(try await other.dreamData(file) == bytes)
+        print("PASS J05 one unlocked batch snapshot, stale versions, digest checks and fresh post-consent validation")
         let hidden = tmp.appendingPathComponent(".env.txt")
         try Data().write(to: hidden)
         let empty = try await store.upload(hidden)

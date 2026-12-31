@@ -26,6 +26,21 @@ enum MaterialDream {
         record.size > 0 && record.size <= 128 << 20 && MaterialDocument.extensions.contains(record.fileURL.pathExtension.lowercased())
     }
 
+    /// Run before consent, off the main actor. Only a verified copy with no
+    /// extractable text may be skipped. Changed or damaged copies fail closed.
+    static func noText(in records: [MaterialRecord], store: MaterialStore) async throws -> [MaterialRecord] {
+        try store.preflight(records) { record, data in
+            do {
+                _ = try autoreleasepool {
+                    try MaterialDocument.read(data, ext: record.fileURL.pathExtension.lowercased())
+                }
+                return false
+            } catch MaterialDocument.Problem.noText {
+                return true
+            }
+        }
+    }
+
     static func scan(in store: MaterialStore, before end: Date, history: DreamHistory) async throws
         -> (rows: [DreamEvidence], unreadable: [String: Date]) {
         var unreadable = [String: Date]()

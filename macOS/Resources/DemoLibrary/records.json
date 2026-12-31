@@ -1,0 +1,2812 @@
+[
+  {
+    "id": "a1111111-1111-4111-8111-111111111111",
+    "title": "城市冷链中转仓数字温控调研",
+    "body": "以岚埠仓为虚构案例，先研究温度记录、交班责任及冷损账目能否勾稽，再评价澄垣数智的试点经济性。现有数据不足以证明损失改善或投资回报。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "手写调研档案",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "范围：食品冷链城市中转仓",
+      "3": "下一步：核时钟并取得试点分项报价"
+    },
+    "links": [
+      "a2222222-2222-4222-8222-222222222222",
+      "a3333333-3333-4333-8333-333333333333",
+      "a4444444-4444-4444-8444-444444444444"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "冷链仓储数字温控",
+    "investmentStage": "industryResearch",
+    "projectProfile": {
+      "summary": "对虚构城市中转仓的温控、交班与冷损开展行业调研；尚无可验证的投资收益基线。",
+      "background": "岚埠仓到货高峰的抽测、门磁与班次交接存在记录断点，设备商提出小范围试点。",
+      "productTech": "无线温度探头、门磁、网关缓存及按班次升级报警，货芯温度仍须人工验证。",
+      "marketCompetition": "目前仅有一家供应商演示；自建记录、现有系统扩展与其他供应商的费用和能力尚未比较。",
+      "keyQuestions": [
+        {
+          "question": "冷损有多少可由温控改造实际避免？",
+          "suggestedAction": "按批次核对报损、索赔和到账折让，并保留其他原因。",
+          "source": "A-成本复盘.md",
+          "linkedTodoID": "a4444444-4444-4444-8444-444444444444"
+        },
+        {
+          "question": "交班记录能否在高峰时被双方认可？",
+          "suggestedAction": "邀请日夜班员工共同演练，核对工时与异常代码。",
+          "source": "A-班次往来.eml"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "id": "quote-a-1",
+        "source": "materials",
+        "title": "A-走访纪要.md",
+        "location": "L33",
+        "quote": "没有这些数据，试点只能验证记录与响应流程，不能证明投资回报。",
+        "ref": ""
+      }
+    ]
+  },
+  {
+    "id": "a2222222-2222-4222-8222-222222222222",
+    "title": "苏岚",
+    "body": "岚埠仓值班长，关注高峰到货、接警责任与纸质兜底。建议记录交班剩余箱数，但计件协议尚未形成。",
+    "category": "people",
+    "updated": -172800,
+    "source": "走访纪要",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "角色：仓库值班长",
+      "3": "关注：报警接收与交接"
+    },
+    "links": [
+      "a1111111-1111-4111-8111-111111111111"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "a3333333-3333-4333-8333-333333333333",
+    "title": "郁宁",
+    "body": "仓库财务，要求分开毛发生额、未付索赔和未到账折让；更正了走访笔记中的口径错误。",
+    "category": "people",
+    "updated": -259200,
+    "source": "成本复盘",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "角色：财务",
+      "3": "待办：核对原始凭证"
+    },
+    "links": [
+      "a1111111-1111-4111-8111-111111111111"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "a4444444-4444-4444-8444-444444444444",
+    "title": "按事件核对冷损与折让",
+    "body": "核验六个事件的货物成本和处置费，确认四千二百元索赔是否支付以及八千元折让是否到账。将标签差错单列，不预设温控责任。",
+    "category": "tasks",
+    "updated": -43200,
+    "source": "成本复盘",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "1": "郁宁",
+      "5": "逐事件对账和凭证"
+    },
+    "links": [
+      "a1111111-1111-4111-8111-111111111111",
+      "a3333333-3333-4333-8333-333333333333"
+    ],
+    "pinned": true,
+    "importance": 2
+  },
+  {
+    "id": "a5555555-5555-4555-8555-555555555555",
+    "title": "核对门磁与扫描时钟",
+    "body": "对三号门控制器、扫描系统和交接纸所用时钟做共同校验，保留偏差及采样时间；不要以门磁直接计算货物暴露时间。",
+    "category": "tasks",
+    "updated": -72000,
+    "source": "走访纪要",
+    "isPrivate": false,
+    "state": 0,
+    "fields": {
+      "1": "苏岚",
+      "4": "设备商提供事件导出"
+    },
+    "links": [
+      "a1111111-1111-4111-8111-111111111111",
+      "a2222222-2222-4222-8222-222222222222"
+    ],
+    "pinned": false,
+    "importance": 1
+  },
+  {
+    "id": "a6666666-6666-4666-8666-666666666666",
+    "title": "账面冷损与现金损失不同",
+    "body": "模拟明细的货物成本与处置费合计26400元；4200元索赔暂估另列，8000元折让尚未到账。",
+    "category": "knowledge",
+    "updated": -90000,
+    "source": "A-成本复盘.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "本虚构十一月明细"
+    },
+    "links": [
+      "a1111111-1111-4111-8111-111111111111"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "a7777777-7777-4777-8777-777777777777",
+    "title": "环境曲线可能改善责任判断",
+    "body": "更完整的时序记录可能帮助判断责任，但并不必然减少货损；需要对照试点验证。",
+    "category": "knowledge",
+    "updated": -100000,
+    "source": "试点讨论",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "4": "时间不同步或货批无法关联"
+    },
+    "links": [
+      "a1111111-1111-4111-8111-111111111111"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "a8888888-8888-4888-8888-888888888888",
+    "title": "顾禾的夜访安排",
+    "body": "回访尽量覆盖夜班交接，提前确认交通与防寒用品；不占用员工休息时间做单独访谈。",
+    "category": "life",
+    "updated": -150000,
+    "source": "个人计划",
+    "isPrivate": true,
+    "state": 1,
+    "fields": {
+      "0": "夜间仓库走访"
+    },
+    "links": [
+      "a1111111-1111-4111-8111-111111111111"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000001",
+    "title": "岚幕舞台机械维修与翻新初筛",
+    "body": "虚构投资机会：拟支持区域戏院维修、更新与备件服务。当前仅做初筛，故障根因、合同收入质量和采购兼容性均待核实。管理层初步提出资金需求三百五十万元，尚非批准预算。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "虚构初筛备忘",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "决策边界：不以访谈或空载试车代替安全验收",
+      "2": "下一里程碑：取得脱敏工单、合同与报价明细"
+    },
+    "links": [
+      "B1000000-0000-4000-8000-000000000002",
+      "B1000000-0000-4000-8000-000000000003",
+      "B1000000-0000-4000-8000-000000000004",
+      "B1000000-0000-4000-8000-000000000005",
+      "B1000000-0000-4000-8000-000000000006",
+      "B1000000-0000-4000-8000-000000000007"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "舞台机械维修与翻新服务",
+    "investmentStage": "initialScreening",
+    "projectProfile": {
+      "summary": "评估旧戏院机械维修与翻新服务的投资可行性；合同、故障及供货证据尚未闭合。",
+      "background": "岚幕拟引入少数股权资金组建流动维修队并建立备件周转，潜在客户池不是已签订单。",
+      "productTech": "巡检、故障诊断、更新改造与备件服务；设备兼容性和测试记录待核验。",
+      "marketCompetition": "管理层列出十二家潜在戏院但只有部分口头接触，尚无独立市场规模或竞争份额证据。",
+      "keyQuestions": [
+        {
+          "question": "二十四小时响应是否意味着人员到场？",
+          "suggestedAction": "对照旧合同与实际报修记录",
+          "source": "B-合同争议.md",
+          "linkedTodoID": "B1000000-0000-4000-8000-000000000005"
+        },
+        {
+          "question": "备件替代件是否与现场设备版本兼容且可追溯？",
+          "suggestedAction": "取得型号、版本和检验文件并请专业人员核验",
+          "source": "B-渠道剪藏.html"
+        },
+        {
+          "question": "停机根因及满载验收是否有独立证据？",
+          "suggestedAction": "调取原始日志与见证测试记录",
+          "source": "B-现场访谈.txt"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "source": "materials",
+        "title": "B-初筛备忘.md",
+        "location": "L15",
+        "quote": "故障复盘目前只能确认排练中止与空载动作恢复，不能确认根因或设备已经适合满载演出。",
+        "ref": ""
+      }
+    ]
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000002",
+    "title": "苏砚",
+    "body": "霁川戏院当班技师。记录了中途停机、现场清场和空载试车，对端子接触不良是否为唯一原因持保留态度。",
+    "category": "people",
+    "updated": -172800,
+    "source": "虚构现场访谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "角色：戏院技师",
+      "2": "待确认：柜体温度和原始报警历史"
+    },
+    "links": [
+      "B1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000003",
+    "title": "何渡",
+    "body": "岚幕维修负责人，承认空载恢复不能保证未来无故障，主张将诊断、修复和复测分别报价。",
+    "category": "people",
+    "updated": -172800,
+    "source": "虚构现场访谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "角色：维保负责人",
+      "3": "拟补测温升并确认见证条件"
+    },
+    "links": [
+      "B1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000004",
+    "title": "林芥",
+    "body": "虚构采购员，提示控制板同名不同版本可能不兼容，建议核查来源与追溯文件。",
+    "category": "people",
+    "updated": -259200,
+    "source": "虚构渠道剪藏",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "角色：采购员",
+      "2": "待核验：版本差异的实物和文件"
+    },
+    "links": [
+      "B1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000005",
+    "title": "核对维保合同及响应记录",
+    "body": "取得脱敏旧合同、新草案、费率及备件附表，抽查报修和人员到场时间；将响应、临时恢复和最终验收分别列出分歧。",
+    "category": "tasks",
+    "updated": -3600,
+    "source": "初筛待办",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "5": "交付物：带原文位置的差异表",
+      "4": "戏院与岚幕提供材料"
+    },
+    "links": [
+      "B1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": true,
+    "importance": 2
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000006",
+    "title": "霁川故障：空载恢复的证据边界",
+    "body": "访谈记录称四十七分钟后空载上下各一次，行政人员签署离场单；该说法尚未与原始日志及载荷记录交叉核对。",
+    "category": "knowledge",
+    "updated": -7200,
+    "source": "虚构现场访谈",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "访谈中对现场记录的转述",
+      "1": "反例与缺口：未取得原始报警历史"
+    },
+    "links": [
+      "B1000000-0000-4000-8000-000000000001",
+      "B1000000-0000-4000-8000-000000000002"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000007",
+    "title": "备件版本分散可能侵蚀周转效率",
+    "body": "如果同名控制板存在多种不兼容版本，库存需要更细分，呆滞和缺货可能并存。当前仅是基于采购员口述的推断，需核验型号分布。",
+    "category": "knowledge",
+    "updated": -10800,
+    "source": "虚构采购口述",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "4": "年度样本显示型号版本高度集中"
+    },
+    "links": [
+      "B1000000-0000-4000-8000-000000000001",
+      "B1000000-0000-4000-8000-000000000004"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000008",
+    "title": "排练季的安静工作时段",
+    "body": "虚构的池宁在演出排练季习惯上午整理访谈，下午留给电话核对；临时停台时会调整安排。",
+    "category": "life",
+    "updated": -345600,
+    "source": "虚构个人记录",
+    "isPrivate": false,
+    "state": 0,
+    "fields": {
+      "0": "项目记录整理",
+      "1": "排练季工作日"
+    },
+    "links": [
+      "B1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000001",
+    "title": "镜岭茶厂包装布替代材料",
+    "body": "虚构投资调研：探索预着色混纺布替代外协染色棉布，尚不能认定全链条节水。C0 对照和供应商批次追溯均未完成。",
+    "category": "projects",
+    "updated": -1200,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "比较每百套合格布套的水耗、成本和客户接受度",
+      "1": "周澄统筹；岑露采购；罗砚工艺；莫叶客户反馈",
+      "2": "B2 试摸完成，C0 对照未排产",
+      "3": "水表边界不一致，补齐对照及书面报价"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000002",
+      "C0000000-0000-4000-8000-000000000003",
+      "C0000000-0000-4000-8000-000000000004",
+      "C0000000-0000-4000-8000-000000000005"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "包装纺织替代材料",
+    "investmentStage": "projectResearch",
+    "projectProfile": {
+      "summary": "研究茶礼盒布套替代材料；节水与批次稳定性尚待对照。",
+      "background": "镜岭茶厂外协染色，公共水表含洗地，不能直接比较。",
+      "productTech": "预着色混纺布减少作坊二次染色，边斑和上游资源消耗尚待核实。",
+      "marketCompetition": "与改进旧染色工序及缩减布套面积竞争，均缺少完整成本对照。",
+      "keyQuestions": [
+        {
+          "id": "c-question-1",
+          "question": "同一功能单位下，候选路线是否减少作坊新水消耗？",
+          "suggestedAction": "按预定边界完成 C0 和候选样对照。",
+          "source": "materials",
+          "linkedTodoID": "C0000000-0000-4000-8000-000000000003"
+        },
+        {
+          "id": "c-question-2",
+          "question": "榆桥能否证明 B2 批次原料来源并保证补单？",
+          "suggestedAction": "索取对应链条及三卷、十卷书面报价。",
+          "source": "materials"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "id": "c-quote-1",
+        "source": "materials",
+        "title": "C-现场引文.md",
+        "location": "L7",
+        "quote": "我们是做茶的，不是染厂；箱套布委托外面染，水账一直不在我们的账本上。",
+        "ref": ""
+      },
+      {
+        "id": "c-quote-2",
+        "source": "materials",
+        "title": "C-现场引文.md",
+        "location": "L31",
+        "quote": "基准批次的外协水量没有独立表计，所以我们现在只能说测量方法改善了。",
+        "ref": ""
+      }
+    ]
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000002",
+    "title": "周澄：项目负责人",
+    "body": "主张先补同布同重量对照，暂缓投资判断；协调工艺、采购和客户验收边界。",
+    "category": "people",
+    "updated": -2400,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "项目统筹",
+      "1": "镜岭项目组"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000003",
+    "title": "组织 C0 独立量桶对照",
+    "body": "固定功能单位、布重、计量边界与返工规则，保留原始读数；排产和客户验收阈值仍未确定。",
+    "category": "tasks",
+    "updated": -1800,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "1": "周澄",
+      "4": "等待溪环作坊排产"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001",
+      "C0000000-0000-4000-8000-000000000004"
+    ],
+    "pinned": true,
+    "importance": 2
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000004",
+    "title": "罗砚：外协工艺员",
+    "body": "指出首次水表含洗地；B2 边斑需记录在卷布的位置并保留异常片。",
+    "category": "people",
+    "updated": -3000,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "溪环作坊工艺员"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000005",
+    "title": "岑露：采购负责人",
+    "body": "关注到厂价、补单起订量及原料追溯；供应商的交期说法尚不一致。",
+    "category": "people",
+    "updated": -3600,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "采购尽调",
+      "2": "索取三卷补单和十卷常规报价"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001",
+      "C0000000-0000-4000-8000-000000000006"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000006",
+    "title": "核实榆桥采购条件",
+    "body": "取得含运输、税费和退换责任的书面报价，并核对 B2 与上游纱线批次的对应关系。",
+    "category": "tasks",
+    "updated": -4200,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 3,
+    "fields": {
+      "1": "岑露",
+      "4": "等待供应商书面回复"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001",
+      "C0000000-0000-4000-8000-000000000005"
+    ],
+    "pinned": false,
+    "importance": 1
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000007",
+    "title": "旧路线水表边界",
+    "body": "虚构现场记录称 A0 公共水表包含洗地，因此不能作为该布批次的独立水耗。",
+    "category": "knowledge",
+    "updated": -4800,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "A0 样批",
+      "1": "罗砚现场说明，尚缺独立计量"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000008",
+    "title": "分卷可能改善套内一致性",
+    "body": "B2 被两名观察者认为更协调，但未盲评，无法排除布料变化或挑样影响。",
+    "category": "knowledge",
+    "updated": -5400,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "0": "B2 小样",
+      "1": "仅目视观察，未做仪器测量"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000009",
+    "title": "莫叶的配套外观偏好",
+    "body": "接受跨批色调有差异，但希望一套盒子的相邻布片协调；这不构成品牌正式验收标准。",
+    "category": "knowledge",
+    "updated": -6000,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 3,
+    "fields": {
+      "0": "两片试摸样"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false,
+    "epistemicKind": "preference"
+  },
+  {
+    "id": "C0000000-0000-4000-8000-000000000010",
+    "title": "访厂日的记录习惯",
+    "body": "虚构项目组约定现场照片与量桶读数在交班前对应编号；遇到异常先记录，再讨论原因。",
+    "category": "life",
+    "updated": -7200,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 0,
+    "fields": {
+      "0": "作坊访厂交接"
+    },
+    "links": [
+      "C0000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "a1000000-0000-4000-8000-000000000001",
+    "title": "澜栈数联：堆场无纸化调度",
+    "body": "虚构投资尽调：以东汀、青屿、南岬三个样本检验合同回款、作业闭环和交付能力。当前暂缓投资决议，等待验收与流水证据。",
+    "category": "projects",
+    "updated": -1200,
+    "source": "虚构尽调工作组",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "项目代号：澜栈；范围：港区堆场调度；口径：样本数据均含税"
+    },
+    "links": [
+      "a1000000-0000-4000-8000-000000000002",
+      "a1000000-0000-4000-8000-000000000004",
+      "a1000000-0000-4000-8000-000000000006"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "港口物流软件",
+    "investmentStage": "dueDiligence",
+    "projectProfile": {
+      "summary": "场站调度软件投资尽调；现场价值存在，回款及验收仍待确认。",
+      "background": "场站使用电子任务和应急纸单并行，核心生产系统保留主记录。",
+      "productTech": "预约、任务派发及回执接入，依赖场站生产系统和网络。",
+      "marketCompetition": "需与既有场站系统、人工调度及设备供应商接口方案比较；市场份额未知。",
+      "keyQuestions": [
+        {
+          "question": "东汀未收的 60 中，接口验收争议涉及哪一付款节点？",
+          "suggestedAction": "对照签署合同、验收单和期后流水。",
+          "source": "D-交叉访谈.md",
+          "linkedTodoID": "a1000000-0000-4000-8000-000000000004"
+        },
+        {
+          "question": "夜班补录与纸质应急单能否按任务号完整匹配？",
+          "suggestedAction": "取得授权后抽取日夜班日志及纸单。",
+          "source": "D-现场观察.md",
+          "linkedTodoID": "a1000000-0000-4000-8000-000000000005"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "id": "d-quote-1",
+        "source": "materials",
+        "title": "D-现场观察.md",
+        "location": "L11",
+        "quote": "09:10，按观察表计数，本次登记的 24 个任务中，19 个电子闭环，3 个补录，2 个使用纸质应急单。该统计按观察员手写标记，不代表全天或夜班覆盖率。",
+        "ref": ""
+      },
+      {
+        "id": "d-quote-2",
+        "source": "materials",
+        "title": "D-交叉访谈.md",
+        "location": "L10",
+        "quote": "澜栈销售人员称全部 60 都已达到付款条件，双方对接口验收是否完成存在实质分歧。何洵愿意根据节点编号重新查找附件，但不愿仅凭口头描述确认。",
+        "ref": ""
+      }
+    ]
+  },
+  {
+    "id": "a1000000-0000-4000-8000-000000000002",
+    "title": "何洵｜东汀财务",
+    "body": "虚构客户财务联系人；称 30 的接口验收附件尚未会签，付款记录需独立核验。",
+    "category": "people",
+    "updated": -2400,
+    "source": "D-交叉访谈.md",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "角色：东汀财务；联系：hexun@example.invalid"
+    },
+    "links": [
+      "a1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "a1000000-0000-4000-8000-000000000003",
+    "title": "裘简｜礁石设备",
+    "body": "虚构设备供应商联系人；生产权限由场站控制，测试可用不等同生产就绪。",
+    "category": "people",
+    "updated": -3600,
+    "source": "D-交叉访谈.md",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "角色：接口供应方；联系：qiujian@example.invalid"
+    },
+    "links": [
+      "a1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "a1000000-0000-4000-8000-000000000004",
+    "title": "核对东汀验收与付款节点",
+    "body": "取得合同及验收附件，匹配两笔各 30 的未收票款，并核验期后流水。",
+    "category": "tasks",
+    "updated": -4800,
+    "source": "D-尽职调查报告.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "1": "尽调财务组",
+      "5": "合同节点、验收、银行流水一致或记录差异"
+    },
+    "links": [
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002"
+    ],
+    "pinned": true,
+    "importance": 2
+  },
+  {
+    "id": "a1000000-0000-4000-8000-000000000005",
+    "title": "抽查夜班纸电记录",
+    "body": "在授权后按任务号匹配两日夜班纸条、电子事件及生产系统日志，单独列示未匹配记录。",
+    "category": "tasks",
+    "updated": -6000,
+    "source": "D-现场观察.md",
+    "isPrivate": false,
+    "state": 0,
+    "fields": {
+      "4": "场站授权",
+      "5": "留存抽样清单及未匹配原因"
+    },
+    "links": [
+      "a1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false,
+    "importance": 2
+  },
+  {
+    "id": "a1000000-0000-4000-8000-000000000006",
+    "title": "样本未收票款的定义",
+    "body": "三个虚构客户合计开票 430、回款 294，差额 136；不包含未开票合同余额，也不等同全公司应收。",
+    "category": "knowledge",
+    "updated": -7200,
+    "source": "D-尽职调查报告.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "范围：三个样本客户；单位：万元，含税"
+    },
+    "links": [
+      "a1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "a1000000-0000-4000-8000-000000000007",
+    "title": "夜间服务可能增加交付成本",
+    "body": "海箔现有服务不含夜间应用排障；若合同要求全天响应，澜栈可能需要增加值守或采购服务。实际增量尚无报价。",
+    "category": "knowledge",
+    "updated": -8400,
+    "source": "D-交叉访谈.md",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "4": "已有覆盖夜间责任的其他有效安排"
+    },
+    "links": [
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000003"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "a1000000-0000-4000-8000-000000000008",
+    "title": "现场访问后的工作习惯",
+    "body": "虚构观察员许闻偏好在离开场站后及时整理时间线，并把不确定之处标作待核验。",
+    "category": "life",
+    "updated": -9600,
+    "source": "虚构观察员札记",
+    "isPrivate": false,
+    "state": 0,
+    "fields": {
+      "0": "现场调研结束后",
+      "1": "每次访问后"
+    },
+    "links": [
+      "a1000000-0000-4000-8000-000000000001"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "b2919a71-f11d-4d70-b2e5-88bcd2ab9803",
+    "title": "澜屿循环：海上退役叶片回收",
+    "body": "虚构投资项目。上会暂缓表决，订单条件、下游接收和完整成本尚未核实。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "安全交付并验证经济性",
+      "1": "许闻统筹，秦禾财务，黎岚环境安全",
+      "2": "上会后六周复议",
+      "3": "业主授权、接收条件与成本待核",
+      "4": "E-01-上会主稿.md"
+    },
+    "links": [
+      "9b0771c2-1890-497d-91cb-e52774a7fae4",
+      "4c3959a0-f8f6-4b77-b275-d3a165d4582c"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "退役风电叶片回收",
+    "investmentStage": "icMeeting",
+    "projectProfile": {
+      "summary": "拟投澜屿循环，因原料交付与产品去向未核实而暂缓表决。",
+      "background": "公司拟融资4800万元建设临港处理设施，名义框架量1200吨均存在条件或待核事项。",
+      "productTech": "机械破碎为首期方向，协同处置为候选渠道，热处理仍处研究阶段。",
+      "marketCompetition": "风场采购、拆除总包与下游买方分别影响订单可执行性；尚未证明长期采购。",
+      "keyQuestions": [
+        {
+          "question": "业主有权交付的数量与时间能否书面确认？",
+          "suggestedAction": "核对预算、权属及合同交接条件。",
+          "source": "E-02-原料交接访谈.md"
+        },
+        {
+          "question": "连续批次能否满足买方验收且成本覆盖服务收入？",
+          "suggestedAction": "独立见证物料平衡并取得买方标准。",
+          "source": "E-06-财务复核.md"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "source": "materials",
+        "title": "E-01-上会主稿.md",
+        "location": "L9",
+        "quote": "框架数量不能作为保底收入。",
+        "ref": null
+      }
+    ]
+  },
+  {
+    "id": "9b0771c2-1890-497d-91cb-e52774a7fae4",
+    "title": "许闻",
+    "body": "虚构投资负责人，主张保留六周窗口，同时承认订单需要复核。",
+    "category": "people",
+    "updated": -172800,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "项目负责人",
+      "1": "投资团队",
+      "2": "主持上会准备",
+      "3": "联系业主与买方"
+    },
+    "links": [
+      "b2919a71-f11d-4d70-b2e5-88bcd2ab9803"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "f508cf62-c03c-4b1c-9b57-815525ca7b91",
+    "title": "黎岚",
+    "body": "虚构环境安全审阅人，要求在接收前核实物料属性及去向。",
+    "category": "people",
+    "updated": -259200,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "环境安全顾问",
+      "1": "独立审阅",
+      "2": "审阅场地与处置路线",
+      "3": "制定现场核查范围"
+    },
+    "links": [
+      "b2919a71-f11d-4d70-b2e5-88bcd2ab9803"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "4c3959a0-f8f6-4b77-b275-d3a165d4582c",
+    "title": "核实交付权属及下游接收",
+    "body": "取得业主对批次、产权及时间的书面确认，并核验买方验收与拒收条件。",
+    "category": "tasks",
+    "updated": -43200,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "投资委员会",
+      "1": "许闻",
+      "2": "闻舟",
+      "3": "六周复议前",
+      "4": "客户授权及买方审核",
+      "5": "可追溯书面文件与复核记录"
+    },
+    "links": [
+      "b2919a71-f11d-4d70-b2e5-88bcd2ab9803",
+      "9b0771c2-1890-497d-91cb-e52774a7fae4"
+    ],
+    "pinned": true,
+    "importance": 2
+  },
+  {
+    "id": "2f848f4d-111c-4820-902d-641c739eb79d",
+    "title": "复核单吨成本",
+    "body": "将港口等待、废水滤材和不合格品回流与公司模型逐项对账。",
+    "category": "tasks",
+    "updated": -100000,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "投资委员会",
+      "1": "秦禾",
+      "2": "许闻",
+      "3": "复议前",
+      "4": "设备及处置报价",
+      "5": "带凭证的成本桥"
+    },
+    "links": [
+      "b2919a71-f11d-4d70-b2e5-88bcd2ab9803"
+    ],
+    "pinned": false,
+    "importance": 1
+  },
+  {
+    "id": "31989d90-dc09-4e45-86ad-915e9fbc7e65",
+    "title": "框架数量的证据边界",
+    "body": "虚构案例中，1200吨名义框架量分别受预算、交接及重量核验约束。",
+    "category": "knowledge",
+    "updated": -180000,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "澜屿案例",
+      "1": "E-01 主稿",
+      "2": "取得签署文件",
+      "3": "区分意向与订单",
+      "4": "文件发生变化时复核"
+    },
+    "links": [
+      "b2919a71-f11d-4d70-b2e5-88bcd2ab9803"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "ad561e05-3bdd-4e0a-86d7-2fbaf8d6feda",
+    "title": "产品收入的脆弱性",
+    "body": "若买方试用不能转化为采购，材料收入假设可能偏高；尚待实际合同验证。",
+    "category": "knowledge",
+    "updated": -190000,
+    "source": "materials",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "0": "虚构机械路线",
+      "1": "买方仅表示试用意愿",
+      "2": "处置服务费补偿",
+      "3": "尚无保底",
+      "4": "取得合同及持续提货数据后更新"
+    },
+    "links": [
+      "b2919a71-f11d-4d70-b2e5-88bcd2ab9803"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "9d0ae1f4-2ea3-4a9e-9f9e-711c3a6d31f2",
+    "title": "许闻的现场工作节奏",
+    "body": "虚构个人记录：现场访谈后先整理未经确认的争议，再约相关方核对。",
+    "category": "life",
+    "updated": -250000,
+    "source": "materials",
+    "isPrivate": true,
+    "state": 2,
+    "fields": {
+      "0": "项目现场访谈",
+      "1": "按项目需要",
+      "2": "会后当日",
+      "3": "把受访人未确认事项标明"
+    },
+    "links": [
+      "9b0771c2-1890-497d-91cb-e52774a7fae4"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "7CFE2A48-E9BF-44A9-9718-229BBE921610",
+    "title": "巷音循环投资决策",
+    "body": "澄湾居民区乐器租赁与二手寄售项目。11月27日暂缓投资；12月9日分期提案仍待独立核验和再次表决。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "虚构项目组",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "验证押金、账龄、门店经济和用户体验后决定是否重新上会",
+      "1": "周棠负责尽调；沈舟负责风险复核",
+      "2": "暂缓，分期方案未获批准",
+      "3": "等待银行回单与门店签字附件"
+    },
+    "links": [
+      "35AF7519-389A-4BCD-B187-9FA6EF5596BB",
+      "4DC2E7E2-1F7C-45AB-928C-63761DC34567",
+      "0C5EA646-B5BA-47B4-B8CF-78170E9D2A1C"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "社区乐器租赁及二手寄售",
+    "investmentStage": "investmentDecision",
+    "projectProfile": {
+      "summary": "押金、坏账和渠道成本尚未核验，暂缓投资。",
+      "background": "巷音循环在澄湾与三家门店合作提供租琴及二手寄售。",
+      "productTech": "提供报价、预约、租赁和寄售记录，门店负责验机。",
+      "marketCompetition": "用户也可向传统琴行购买或租借；平台优势取决于可验证的便利与售后。",
+      "keyQuestions": [
+        {
+          "question": "押金负债能否与银行流水逐笔核对？",
+          "suggestedAction": "取得回单并核对差异",
+          "linkedTodoID": "35AF7519-389A-4BCD-B187-9FA6EF5596BB"
+        },
+        {
+          "question": "门店奖励是否与有效交易和售后成本相匹配？",
+          "suggestedAction": "用匿名订单回放并签订附件"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "source": "materials",
+        "title": "F-01-投决底稿.md",
+        "location": "L7",
+        "quote": "10月运营报表的月活为1,280个账号，其中完成付费租赁或二手成交的账号只有486个。",
+        "ref": null
+      },
+      {
+        "source": "materials",
+        "title": "F-01-投决底稿.md",
+        "location": "L10",
+        "quote": "11月27日委员会暂缓投资，允许项目组在押金逐笔对账完成后重新提交条件性方案。",
+        "ref": null
+      }
+    ]
+  },
+  {
+    "id": "35AF7519-389A-4BCD-B187-9FA6EF5596BB",
+    "title": "独立核对押金与银行回单",
+    "body": "取得11月15日差额对应的回单和撤销日志，逐合同核对负债、在途退款与争议金额。",
+    "category": "tasks",
+    "updated": -172800,
+    "source": "投委会纪要",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "程屿",
+      "1": "周棠与林砚",
+      "2": "投资委员会",
+      "3": "资料齐备后复议",
+      "4": "银行回单及客户授权",
+      "5": "差异清单经复核"
+    },
+    "links": [
+      "7CFE2A48-E9BF-44A9-9718-229BBE921610"
+    ],
+    "pinned": true,
+    "importance": 2
+  },
+  {
+    "id": "4DC2E7E2-1F7C-45AB-928C-63761DC34567",
+    "title": "周棠",
+    "body": "投资经理，修订活跃口径并协调押金与门店尽调。",
+    "category": "people",
+    "updated": -259200,
+    "source": "虚构会议记录",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "投资经理",
+      "1": "栖湾资本",
+      "3": "汇总独立核对结果"
+    },
+    "links": [
+      "7CFE2A48-E9BF-44A9-9718-229BBE921610"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "0C5EA646-B5BA-47B4-B8CF-78170E9D2A1C",
+    "title": "沈舟",
+    "body": "风控负责人，对押金混用和逾期追偿持审慎意见，11月27日建议停止评估。",
+    "category": "people",
+    "updated": -345600,
+    "source": "投委会纪要",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "风险复核",
+      "1": "栖湾资本"
+    },
+    "links": [
+      "7CFE2A48-E9BF-44A9-9718-229BBE921610"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "D4AB7AB6-1701-4453-A0F2-8C829C9B441D",
+    "title": "叶岚",
+    "body": "巷音循环创始人，认为咨询反映决策过程并承诺研究押金账户改造。",
+    "category": "people",
+    "updated": -432000,
+    "source": "项目组会议",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "创始人",
+      "1": "巷音循环"
+    },
+    "links": [
+      "7CFE2A48-E9BF-44A9-9718-229BBE921610"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "665A4599-CC74-4440-90E9-6A29C89F4D7E",
+    "title": "门店代操作影响用户去重",
+    "body": "10月486个付费成交账号中有29个门店账号，无法直接解释为自然人数。",
+    "category": "knowledge",
+    "updated": -518400,
+    "source": "F-02-活跃复核.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "10月样本",
+      "1": "门店账号可能代表多笔订单"
+    },
+    "links": [
+      "7CFE2A48-E9BF-44A9-9718-229BBE921610"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "41D978F1-DF97-44F2-B637-DBBB34D5BE72",
+    "title": "按上架奖励可能扭曲验机",
+    "body": "未设置退货冲回的上架奖励可能鼓励仓促收货；是否实际普遍发生尚未证明。",
+    "category": "knowledge",
+    "updated": -604800,
+    "source": "门店走访",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "0": "寄售网点激励",
+      "1": "榆桥重录案例仍需抽查"
+    },
+    "links": [
+      "7CFE2A48-E9BF-44A9-9718-229BBE921610"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "9BFAC7BD-213D-45E7-84B6-1DFBB7C07E43",
+    "title": "邱宁希望明确押金退还时间",
+    "body": "孩子试租小提琴后，邱宁希望到期提醒显示归还地点和有争议时的处理方式。",
+    "category": "life",
+    "updated": -691200,
+    "source": "虚构用户访谈",
+    "isPrivate": true,
+    "state": 2,
+    "fields": {
+      "0": "家庭初学租琴",
+      "1": "三个月试租",
+      "3": "希望提前知道总支付金额"
+    },
+    "links": [
+      "7CFE2A48-E9BF-44A9-9718-229BBE921610"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "7FD1E3C6-3F31-4F98-A63A-7AC7C0CEAC7B",
+    "title": "回放三店激励和售后成本",
+    "body": "按匿名订单比较奖励方案，明确同一物品编号、验机合格标准与退货冲回期限。",
+    "category": "tasks",
+    "updated": -777600,
+    "source": "网点激励会议",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "周棠",
+      "1": "许禾",
+      "2": "投资委员会",
+      "4": "门店订单与签字附件"
+    },
+    "links": [
+      "7CFE2A48-E9BF-44A9-9718-229BBE921610"
+    ],
+    "pinned": false,
+    "importance": 2
+  },
+  {
+    "id": "b83218f4-9de2-4ed4-bf86-7da5c41e73fc",
+    "title": "澜砚陶作投资交割",
+    "body": "青岑资本拟投资大型定制陶瓷企业澜砚陶作。项目处于交割谈判，废品统计、展厅代收、客户终验、窑期和保险范围仍有缺口。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "虚构交割底稿",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "核实订单和风险分配后决定是否交割",
+      "1": "闻序统筹，林苒、陶野、陆弦、沈岚分工",
+      "2": "条款v1.1为未签署谈判稿",
+      "3": "核对展厅代收及保险承保",
+      "4": "G-01-交割工作底稿.md"
+    },
+    "links": [
+      "f194a873-d465-4a07-917f-6b1ccefe09a3",
+      "d6e122b8-7517-42e7-93bd-ecfa098a5c55",
+      "d86db191-563b-49e5-a302-95c6d3ec6627"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "大型定制陶瓷",
+    "investmentStage": "closing",
+    "projectProfile": {
+      "summary": "交割前核对生产、预收、签收和保险，责任与价格机制尚未议定。",
+      "background": "拟增资及受让老股取得35%股权，交易尚未签署。",
+      "productTech": "弧面陶屏和空心立柱依赖干燥、窑温控制及现场安装。",
+      "marketCompetition": "与其他陶瓷厂及石材、金属装置竞争，市场份额缺乏独立证据。",
+      "keyQuestions": [
+        {
+          "question": "展厅代收128万元的权属、扣费及退款权如何确认？",
+          "suggestedAction": "逐笔对账并取得展厅书面回复。"
+        },
+        {
+          "question": "现有签收和保险材料是否足以满足交割条件？",
+          "suggestedAction": "区分终验与收货并取得保险人承保确认。"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "id": "39c066b0-f69e-4c5e-a24b-5b2d7ad03f0b",
+        "source": "materials",
+        "title": "G-01-交割工作底稿.md",
+        "location": "L9",
+        "quote": "窑务主管陶野报告，9月至11月合计投烧200件，按首次入窑件数计算废品27件，废品率13.5%。",
+        "ref": null
+      }
+    ]
+  },
+  {
+    "id": "f194a873-d465-4a07-917f-6b1ccefe09a3",
+    "title": "闻序",
+    "body": "青岑投资经理，统筹澜砚交割证据和条款；尚未授权付款。",
+    "category": "people",
+    "updated": -172800,
+    "source": "虚构会议纪要",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "投资经理",
+      "1": "青岑资本",
+      "2": "负责整理条件和价格机制"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "798bd8bb-9163-4cc7-9b68-f3289e81777c",
+    "title": "林苒",
+    "body": "澜砚财务负责人，正在核对470万元预收和展厅代收的扣费及退款权。",
+    "category": "people",
+    "updated": -259200,
+    "source": "虚构财务工作纸",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "财务负责人",
+      "1": "澜砚陶作"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "349a6cd6-f1dd-4b42-9b9f-d9dd8f30749d",
+    "title": "陶野",
+    "body": "窑务主管，负责两座窑排产；停电仅有电话提示，书面通知待核。",
+    "category": "people",
+    "updated": -345600,
+    "source": "虚构窑房记录",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "窑务主管",
+      "1": "澜砚陶作"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "5a177f29-1dea-4d9d-a8a4-e606c07abe92",
+    "title": "陆弦",
+    "body": "质控负责人，区分首检失败、修复、报废与客户拒收，推进件号勾稽。",
+    "category": "people",
+    "updated": -432000,
+    "source": "虚构质量复核",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "质控负责人"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "9ab3f9b9-7103-4dea-9c02-e940e0cd2428",
+    "title": "沈岚",
+    "body": "业务负责人，协调栖洲分批安装与岚汀开箱；客户接受范围尚待明确。",
+    "category": "people",
+    "updated": -518400,
+    "source": "虚构客户协调摘记",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "业务负责人"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "d6e122b8-7517-42e7-93bd-ecfa098a5c55",
+    "title": "核对展厅代收款及退款权",
+    "body": "林苒与乔汐逐笔核对128万元，特别取得石汀20万元的代付授权或列明证据缺口。",
+    "category": "tasks",
+    "updated": -86400,
+    "source": "虚构交割清单",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "闻序",
+      "1": "林苒",
+      "2": "交割工作组",
+      "3": "12月23日",
+      "4": "展厅回复及付款授权",
+      "5": "逐笔余额、扣费与退款权对照"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc",
+      "798bd8bb-9163-4cc7-9b68-f3289e81777c"
+    ],
+    "pinned": true,
+    "importance": 2
+  },
+  {
+    "id": "d86db191-563b-49e5-a302-95c6d3ec6627",
+    "title": "勾稽首检失败与最终处置",
+    "body": "对五件修复和三件客户拒收逐件核查，保留缺页及口径差异。",
+    "category": "tasks",
+    "updated": -172800,
+    "source": "虚构会议纪要",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "闻序",
+      "1": "陆弦与陶野",
+      "3": "12月24日",
+      "5": "原始工单与件号对照"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc",
+      "5a177f29-1dea-4d9d-a8a4-e606c07abe92",
+      "349a6cd6-f1dd-4b42-9b9f-d9dd8f30749d"
+    ],
+    "pinned": false,
+    "importance": 2
+  },
+  {
+    "id": "99d56555-76b0-4b07-9bd9-957fe081c1a1",
+    "title": "获取保险人承保范围确认",
+    "body": "补齐标的尺寸、包装、路径及损失记录，核对吊装、免赔和除外责任。",
+    "category": "tasks",
+    "updated": -259200,
+    "source": "虚构保险问答",
+    "isPrivate": false,
+    "state": 3,
+    "fields": {
+      "1": "陶野与简沐",
+      "4": "保险人核保",
+      "5": "书面承保确认及缺口清单"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false,
+    "importance": 1
+  },
+  {
+    "id": "75301e6b-e917-49c6-97ab-cab6144a0289",
+    "title": "首检失败率是生产口径",
+    "body": "窑房按首次投烧200件、首检失败27件得出13.5%；该口径包括送修件，不能直接视为最终报废率。",
+    "category": "knowledge",
+    "updated": -345600,
+    "source": "G-02-窑房班次记录.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "虚构澜砚9月至11月生产",
+      "1": "复烧与客户拒收仍需勾稽"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "99d5b895-d1bf-4ac3-9562-486d0399cf0e",
+    "title": "窑期可能产生集中延迟",
+    "body": "若维护发生且外协容量不足，两个订单可能争用备用资源；停电尚未书面确认。",
+    "category": "knowledge",
+    "updated": -432000,
+    "source": "G-14-投资人内部备忘.md",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "0": "交割前排产情景",
+      "4": "园区确认无维护或备用产能够用时需重估"
+    },
+    "links": [
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "5df3a85b-ef89-46e5-8c1b-3468b9ce0ec7",
+    "title": "陶野夜班交接安排",
+    "body": "夜班结束后预留交接时间；现场安装与窑房异常应指定替班检验人员。",
+    "category": "life",
+    "updated": -518400,
+    "source": "G-12-交割清单与日程.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "窑房夜班交接",
+      "1": "按排班",
+      "3": "避免同一人连续承担多项现场工作"
+    },
+    "links": [
+      "349a6cd6-f1dd-4b42-9b9f-d9dd8f30749d",
+      "b83218f4-9de2-4ed4-bf86-7da5c41e73fc"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "a89b1fb2-c19d-4a75-9673-91568d2a70c4",
+    "title": "澄邻社区食堂投后管理",
+    "body": "虚构项目：跟踪南桥店排队、现场出餐、错餐风险、人员与预算；北岸站采用不同流程，尚无可比基线。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "H-01-投后备忘.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "在不牺牲交付核对的前提下验证等待和成本",
+      "1": "纪岚投后；许澈运营；林禾门店；陶闻厨房；沈屿财务",
+      "2": "三月双队、四月纸联、七月错餐整改、九月双口试点",
+      "3": "补齐缺失数据和工时，复审双口及租柜",
+      "4": "H-01-投后备忘.md；H-18-试验报告.json"
+    },
+    "links": [
+      "cf735a19-5f70-45db-8656-b85e50903c52",
+      "0e9f4204-6a90-47d3-b75f-d33d3d8ae1c9",
+      "7ec499d7-4b37-4a05-880f-d7d92b286b11"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "社区餐饮运营服务",
+    "investmentStage": "postInvestment",
+    "projectProfile": {
+      "summary": "少数股权投后跟进：验证南桥店排队与现场出餐改造，同时控制错餐和人员成本。",
+      "background": "远汀资本于2026年1月完成对澄邻服务公司的虚构投资；南桥现场制餐，北岸以复热自取为主。",
+      "productTech": "预约、纸联、叫号和门店状态管理配合人工核对。",
+      "marketCompetition": "面临传统窗口食堂、配送和家庭自备等替代；未调查市场份额。",
+      "keyQuestions": [
+        {
+          "question": "双取餐口在缺勤和雨天是否仍安全有效？",
+          "suggestedAction": "核对试点切换、错交险情和岗位工时。",
+          "source": "H-12-九月运营会.md",
+          "linkedTodoID": "cf735a19-5f70-45db-8656-b85e50903c52"
+        },
+        {
+          "question": "第二台保温柜是否解决主要瓶颈？",
+          "suggestedAction": "补充场地和租赁条款后设计对照观察。",
+          "source": "H-05-预算争议.md"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "id": "57f9cd7c-3e3f-4d69-9d4f-50118f1703e7",
+        "source": "materials",
+        "title": "H-01-投后备忘.md",
+        "location": "L13",
+        "quote": "董事会同意上限3.2万元的试验预算，未批准第二台柜，亦未承诺下一轮融资。",
+        "ref": null
+      },
+      {
+        "id": "d171d227-ec01-42de-bf6c-2a8c4348b518",
+        "source": "materials",
+        "title": "H-01-投后备忘.md",
+        "location": "L15",
+        "quote": "纪岚要求将错餐与等待指标并列呈报，不能靠减少核对步骤换取更短等待。",
+        "ref": null
+      }
+    ]
+  },
+  {
+    "id": "0e9f4204-6a90-47d3-b75f-d33d3d8ae1c9",
+    "title": "林禾",
+    "body": "南桥店店长，曾在双队堵塞时恢复单队，负责记录切换与交接。",
+    "category": "people",
+    "updated": -172800,
+    "source": "H-02-店长交接.md",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "门店运营负责人",
+      "1": "澄邻南桥店",
+      "2": "纸联和错餐整改",
+      "3": "汇总双口切换记录"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "7ec499d7-4b37-4a05-880f-d7d92b286b11",
+    "title": "陶闻",
+    "body": "厨房负责人，主张按菜谱、批次和返工分析产能，反对仅按预约量备餐。",
+    "category": "people",
+    "updated": -259200,
+    "source": "H-04-厨房复盘.md",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "厨师长",
+      "1": "澄邻南桥店",
+      "2": "推动软食提前准备及盒签复核"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "4811b42c-177f-490e-b304-36551f202ca7",
+    "title": "沈屿",
+    "body": "财务负责人，区分试验预算、已承诺支出与押金，要求补齐工时。",
+    "category": "people",
+    "updated": -345600,
+    "source": "H-13-财务手记.md",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "财务负责人",
+      "3": "核算试验实际成本"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "cf735a19-5f70-45db-8656-b85e50903c52",
+    "title": "复核双口试点与缺勤日切换",
+    "body": "合并门店、厨房、产品和财务记录，保留未记录项及停止原因，结合等待、险情和岗位工时复审。",
+    "category": "tasks",
+    "updated": -86400,
+    "source": "H-16-交接与下一步.md",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "纪岚",
+      "1": "林禾",
+      "2": "投后复审会",
+      "4": "各岗位原始记录和工时",
+      "5": "形成有缺失说明的复审记录"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4",
+      "0e9f4204-6a90-47d3-b75f-d33d3d8ae1c9"
+    ],
+    "pinned": true,
+    "importance": 2,
+    "taskDomain": "postInvestment"
+  },
+  {
+    "id": "7f9b0336-d963-49fa-b78f-541b65927908",
+    "title": "核对标签纸现场验收",
+    "body": "对新纸样检查潮湿可读性、附着及卷边，记录条件和尾款前提。",
+    "category": "tasks",
+    "updated": -172800,
+    "source": "H-06-采购与验收.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "方霁",
+      "1": "林禾与陶闻",
+      "4": "供应商纸样",
+      "5": "双方确认的现场验收记录"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4"
+    ],
+    "pinned": false,
+    "importance": 1
+  },
+  {
+    "id": "3ac71476-fadd-43be-bb2d-cd53eb38047e",
+    "title": "四节点计时的缺失限制",
+    "body": "六月抽查160笔，142笔四节点齐全，18笔至少缺一项；缺失原因未逐笔确认。",
+    "category": "knowledge",
+    "updated": -259200,
+    "source": "H-09-数据口径.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "南桥六月抽查",
+      "1": "不能假设缺失与完整订单分布相同"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "6956dc21-b345-4f8a-b241-5ce5a05c71f4",
+    "title": "柜体可能并非首要瓶颈",
+    "body": "盒签核对、顾客不在叫号区及柜前拥堵均可能延长封盒后等待，现有观察不足以确定首要原因。",
+    "category": "knowledge",
+    "updated": -345600,
+    "source": "H-05-预算争议.md",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "0": "南桥试验",
+      "1": "分类由观察员单选且样本有限",
+      "4": "新增对照和工位记录后重评"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "9a9506bf-4f37-4c29-bf6e-39f0b4752ef0",
+    "title": "高伯偏好现场看菜",
+    "body": "虚构访谈中高伯表示希望看见当天菜品再决定，并希望坐着等候时不会错过号码。",
+    "category": "knowledge",
+    "updated": -432000,
+    "source": "H-03-居民访谈.md",
+    "isPrivate": false,
+    "state": 3,
+    "fields": {
+      "0": "个别居民访谈，不代表总体",
+      "1": "受访者并非随机抽样"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4"
+    ],
+    "pinned": false,
+    "epistemicKind": "preference"
+  },
+  {
+    "id": "be9c3cba-62c1-47dd-84b9-5d307a26d918",
+    "title": "午餐等候体验观察",
+    "body": "杨阿姨愿意坐着等，但担心靠窗听不到叫号；这是个体叙述，尚需更多访谈。",
+    "category": "life",
+    "updated": -518400,
+    "source": "H-03-居民访谈.md",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "社区午餐",
+      "1": "未记录",
+      "2": "南桥店靠窗座位",
+      "3": "纸联后可坐着等，但叫号听辨存疑"
+    },
+    "links": [
+      "a89b1fb2-c19d-4a75-9673-91568d2a70c4"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "5F21EBE7-74B3-4C99-A527-31D6918B5048",
+    "title": "白桥冰场股权退出",
+    "body": "禾岸出售白桥35%股权给北门，2026年4月完成监管款结算；物业争议本身仍须跟踪。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "自撰虚构档案",
+    "isPrivate": false,
+    "state": 3,
+    "fields": {
+      "0": "完成股权转让和价款结算",
+      "1": "禾岸陈平；北门马宁",
+      "2": "签约1540万元，实际到账1500万元",
+      "3": "跟踪物业分摊问题"
+    },
+    "links": [
+      "78A8AAB1-2E52-4EBD-88FC-17345C89A690",
+      "BFEC0AF2-B99B-44FC-AE49-40795B3DFF24",
+      "42C6E614-AADD-4866-AD5C-24BEAE681605"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "室内冰上运动场馆运营",
+    "investmentStage": "exit",
+    "projectProfile": {
+      "summary": "35%股权退出完成；监管款扣除40万元后累计回收1500万元。",
+      "background": "禾岸2021年投资1000万元，北门为既有股东和接手方。",
+      "productTech": "单冰面训练、团体课程及包场，依赖制冷和错峰排冰。",
+      "marketCompetition": "客户可选择其他训练场馆；可用冰时和接送便利性影响续约。",
+      "keyQuestions": [
+        {
+          "question": "物业机房电费分摊是否形成新的追索？",
+          "suggestedAction": "取得租赁双方后续书面确认。"
+        },
+        {
+          "question": "客户改期投诉与排冰台账为何不一致？",
+          "suggestedAction": "核对原始通知和取消记录。"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "source": "materials",
+        "title": "I-01-退出底稿.md",
+        "location": "L11",
+        "quote": "最终1,540万元是附条件的签约价，不等于禾岸实际到账金额。",
+        "ref": null
+      },
+      {
+        "source": "materials",
+        "title": "I-01-退出底稿.md",
+        "location": "L12",
+        "quote": "租金争议的40万元扣款是双方退出结算的商业分担，并非法院认定的最终欠租金额。",
+        "ref": null
+      }
+    ]
+  },
+  {
+    "id": "78A8AAB1-2E52-4EBD-88FC-17345C89A690",
+    "title": "陈平",
+    "body": "禾岸投后负责人，主张把错峰带来的经营改善纳入报价。",
+    "category": "people",
+    "updated": -120000,
+    "source": "投后记录",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "投资方项目负责人",
+      "1": "禾岸投资"
+    },
+    "links": [
+      "5F21EBE7-74B3-4C99-A527-31D6918B5048"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "BFEC0AF2-B99B-44FC-AE49-40795B3DFF24",
+    "title": "马宁",
+    "body": "北门体育交易负责人，重视制冷设备更新和租赁风险。",
+    "category": "people",
+    "updated": -120100,
+    "source": "交易谈判",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "买方代表",
+      "1": "北门体育"
+    },
+    "links": [
+      "5F21EBE7-74B3-4C99-A527-31D6918B5048"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "42C6E614-AADD-4866-AD5C-24BEAE681605",
+    "title": "跟踪机房电费分摊",
+    "body": "股权退出已结算，仍需取得物业与白桥关于机房计量的后续书面说明。",
+    "category": "tasks",
+    "updated": -90000,
+    "source": "交割后清单",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "陈平",
+      "1": "陈平",
+      "4": "等待物业回复"
+    },
+    "links": [
+      "5F21EBE7-74B3-4C99-A527-31D6918B5048"
+    ],
+    "pinned": false,
+    "importance": 2
+  },
+  {
+    "id": "E26F381E-769E-453C-B4A8-F9A4BC1D33D0",
+    "title": "错峰节能归因尚未确定",
+    "body": "峰值下降与排冰调整同时出现，但天气和维护也变化，不能直接归因。",
+    "category": "knowledge",
+    "updated": -130000,
+    "source": "运营复盘",
+    "isPrivate": false,
+    "state": 6,
+    "fields": {
+      "0": "白桥2024年冬季",
+      "1": "缺少对照实验"
+    },
+    "links": [
+      "5F21EBE7-74B3-4C99-A527-31D6918B5048"
+    ],
+    "pinned": false,
+    "epistemicKind": "inference"
+  },
+  {
+    "id": "8A9068D1-707F-49B7-8B1A-32C91D891A97",
+    "title": "球队付款不能证明续约",
+    "body": "全年付清说明当期合同履行，并不保证下一期继续购买。",
+    "category": "knowledge",
+    "updated": -140000,
+    "source": "客户访谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "包场客户续约判断"
+    },
+    "links": [
+      "5F21EBE7-74B3-4C99-A527-31D6918B5048"
+    ],
+    "pinned": false,
+    "epistemicKind": "opinion"
+  },
+  {
+    "id": "1B1E5280-D086-4436-990A-9A273B9EA307",
+    "title": "周四接孩子上冰",
+    "body": "领队记下家长在错峰课程后的接送负担，属于其对家庭安排的观察。",
+    "category": "life",
+    "updated": -150000,
+    "source": "虚构访谈",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "学校团体课接送",
+      "2": "周四中午"
+    },
+    "links": [
+      "5F21EBE7-74B3-4C99-A527-31D6918B5048"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "8A367D26-7B45-4D36-A421-15F26CBB06E9",
+    "title": "《小风从窗口来》区域发行与分成试验",
+    "body": "以纸桥书屋及其他虚构网点为试点，核对寄售实销、赠阅和退货，另行商议声音授权。当前未签最终协议。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "手写虚构档案",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "建立可核对的渠道结算与授权边界",
+      "1": "许小满协调，吴青核账，周禾代表作者",
+      "2": "首批试点，合同条款未定",
+      "3": "核对赠阅并商议音频授权"
+    },
+    "links": [
+      "39727CB2-F3A9-4487-AC8A-4BD8671B1D42",
+      "6F74CE14-3CB7-4715-B3B7-4DB37F0F0D68",
+      "FF0CBA5B-0277-410E-9D40-D0A1E7EE590D"
+    ],
+    "pinned": true,
+    "evidenceQuotes": [
+      {
+        "id": "34222D54-BD7F-486E-999A-2B32B0E86EA3",
+        "source": "materials",
+        "title": "J-项目引文.md",
+        "location": "第5行",
+        "quote": "先把书送到会认真记账的地方，别急着把地图涂满。",
+        "ref": ""
+      },
+      {
+        "id": "9ED8328C-61DF-4D8B-8F7D-050E1882A6C0",
+        "source": "materials",
+        "title": "J-项目引文.md",
+        "location": "第8行",
+        "quote": "柜上实际少了十二本，收银系统只有十一本，先别给这一本找借口。",
+        "ref": ""
+      }
+    ]
+  },
+  {
+    "id": "39727CB2-F3A9-4487-AC8A-4BD8671B1D42",
+    "title": "许小满",
+    "body": "编辑与试点协调人；主张先验证记账能力，再扩大网点。",
+    "category": "people",
+    "updated": -172800,
+    "source": "编辑访谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "项目编辑",
+      "3": "组织核账与条款修订"
+    },
+    "links": [
+      "8A367D26-7B45-4D36-A421-15F26CBB06E9"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "6F74CE14-3CB7-4715-B3B7-4DB37F0F0D68",
+    "title": "周禾",
+    "body": "图文作者，反对将纸书发行与音频永久买断捆绑。",
+    "category": "people",
+    "updated": -259200,
+    "source": "作者意见",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "原创绘本作者",
+      "3": "愿讨论有限期非独家试播"
+    },
+    "links": [
+      "8A367D26-7B45-4D36-A421-15F26CBB06E9"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "B782B83A-92B7-430D-A616-C4EB4CD4DBB8",
+    "title": "邱成",
+    "body": "发行商谈判代表，提出由发行方承担首批运费，要求以实销而非发货量结算。",
+    "category": "people",
+    "updated": -345600,
+    "source": "谈判纪要",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "发行商代表"
+    },
+    "links": [
+      "8A367D26-7B45-4D36-A421-15F26CBB06E9"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "FF0CBA5B-0277-410E-9D40-D0A1E7EE590D",
+    "title": "确认赠阅及纸桥核销单",
+    "body": "核对活动签收、店内流水和库存差异，双方签字后再计入结算。",
+    "category": "tasks",
+    "updated": -432000,
+    "source": "财务核对",
+    "isPrivate": false,
+    "state": 2,
+    "importance": 2,
+    "fields": {
+      "0": "许小满",
+      "1": "吴青",
+      "2": "周禾与邱成",
+      "4": "等待双方确认赠阅批准权限",
+      "5": "签署调整单"
+    },
+    "links": [
+      "8A367D26-7B45-4D36-A421-15F26CBB06E9"
+    ],
+    "pinned": true
+  },
+  {
+    "id": "E48E9138-5255-45F6-9043-AF88A63EC108",
+    "title": "折页使用率尚无结论",
+    "body": "六个观察家庭中两个主动翻看折页；样本很小，不能推断总体偏好。",
+    "category": "knowledge",
+    "updated": -518400,
+    "source": "读者观察",
+    "isPrivate": false,
+    "state": 6,
+    "epistemicKind": "inference",
+    "fields": {
+      "0": "六个家庭的现场观察",
+      "1": "四户未主动翻看不等于不喜欢"
+    },
+    "links": [
+      "8A367D26-7B45-4D36-A421-15F26CBB06E9"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "2D4D73B4-7F49-4E4C-AB12-9A757F76F3A1",
+    "title": "分开谈纸书和声音权利",
+    "body": "周禾认为纸书发行不应自动包含声音作品永久使用权；这是作者立场而非已达成条款。",
+    "category": "knowledge",
+    "updated": -604800,
+    "source": "作者访谈",
+    "isPrivate": false,
+    "state": 4,
+    "epistemicKind": "opinion",
+    "fields": {
+      "0": "当前试点谈判"
+    },
+    "links": [
+      "8A367D26-7B45-4D36-A421-15F26CBB06E9"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "580F33D6-071B-4A2D-9252-BD23D8FE5128",
+    "title": "周六亲子共读记录",
+    "body": "顾圆观察到有家庭先看图再读字，也有家长跳过折页；具体体验不可代替销售证据。",
+    "category": "life",
+    "updated": -691200,
+    "source": "读者观察",
+    "isPrivate": false,
+    "state": 3,
+    "fields": {
+      "0": "纸桥书屋共读角",
+      "2": "虚构的十月周六"
+    },
+    "links": [
+      "8A367D26-7B45-4D36-A421-15F26CBB06E9"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "B5B431D2-ADCB-4D17-A707-5223E4499821",
+    "title": "回篷装备循环租用网络",
+    "body": "调研三家合作店、补丁间与寄递服务构成的装备租赁维修网络。重点核实周末押金、淡旺季库存、配件采购及履约成本。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "项目调研",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "核实单件库存周转及退款时间",
+      "1": "许桥负责门店访谈，孔宁负责采购"
+    },
+    "links": [
+      "E63E5235-8DB8-46E1-BF68-E2086435F4CB",
+      "51DCD7A5-1BD4-44EC-A130-EC5BD525AD4A"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "露营装备循环租赁与维修履约",
+    "investmentStage": "projectResearch",
+    "projectProfile": {
+      "summary": "回篷连接三家门店与维修点，研究租赁周转、押金退款及跨店履约的可行性。",
+      "background": "旺季缺货与周初待检堆积并存，拟用资金改善维修和对账。",
+      "productTech": "单件装备状态登记、配件替换和退款节点对账。",
+      "marketCompetition": "社区自提店和寄递租赁商提供替代服务；尚无可比样本证明其优势。",
+      "keyQuestions": [
+        {
+          "question": "周末归还到押金到账的各段耗时分别是多少？",
+          "suggestedAction": "抽取交接、验收、退款及到账凭证。"
+        },
+        {
+          "question": "维修产能和调拨成本能否支持旺季履约？",
+          "suggestedAction": "按单件装备追踪状态和工时。"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "source": "materials",
+        "title": "K-调研底稿.md",
+        "location": "L11",
+        "quote": "周末归还不等于周末退款：门店可登记收货，但押金要等人工验收与支付渠道处理。",
+        "ref": ""
+      }
+    ]
+  },
+  {
+    "id": "E63E5235-8DB8-46E1-BF68-E2086435F4CB",
+    "title": "许桥",
+    "body": "回篷运营负责人，负责三家合作店的交接和库存盘点。",
+    "category": "people",
+    "updated": -172800,
+    "source": "门店访谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "项目运营联系人",
+      "3": "整理周一交接凭证"
+    },
+    "links": [
+      "B5B431D2-ADCB-4D17-A707-5223E4499821"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "F46E1898-E0C3-4503-9A8A-17E5965A7449",
+    "title": "谢成",
+    "body": "补丁间维修负责人，主张优先采用可替换杆节和拉链。",
+    "category": "people",
+    "updated": -259200,
+    "source": "维修访谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "维修合作方"
+    },
+    "links": [
+      "B5B431D2-ADCB-4D17-A707-5223E4499821"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "51DCD7A5-1BD4-44EC-A130-EC5BD525AD4A",
+    "title": "核对跨周末押金退款",
+    "body": "取三店交接单、验收记录及支付渠道的到账凭证，区分发起与到账。",
+    "category": "tasks",
+    "updated": -43200,
+    "source": "调研底稿",
+    "isPrivate": false,
+    "state": 1,
+    "importance": 2,
+    "fields": {
+      "1": "许桥",
+      "4": "等待支付渠道明细",
+      "5": "完成三类样本逐笔对账"
+    },
+    "links": [
+      "B5B431D2-ADCB-4D17-A707-5223E4499821",
+      "E63E5235-8DB8-46E1-BF68-E2086435F4CB"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "FE53FEE1-DB8D-41B2-929C-5F3833177BE7",
+    "title": "发起退款不等于到账",
+    "body": "手工案例中退款指令与租客实际到账属于两个节点，不能用订单完成时间替代。",
+    "category": "knowledge",
+    "updated": -90000,
+    "source": "调研底稿",
+    "isPrivate": false,
+    "state": 1,
+    "epistemicKind": "fact",
+    "fields": {
+      "0": "本组虚构样本",
+      "1": "尚需支付渠道原始凭证"
+    },
+    "links": [
+      "B5B431D2-ADCB-4D17-A707-5223E4499821"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "61B4BE16-3C58-4B8E-8D85-9E0F1B7E766D",
+    "title": "扩张站点可能放大调拨问题",
+    "body": "在维修产能和调拨成本未核实前，新增网点可能增加等待和运输成本；这是待检验的推断。",
+    "category": "knowledge",
+    "updated": -100000,
+    "source": "研究判断",
+    "isPrivate": false,
+    "state": 6,
+    "epistemicKind": "inference",
+    "fields": {
+      "1": "需要不同站点的单件周转数据"
+    },
+    "links": [
+      "B5B431D2-ADCB-4D17-A707-5223E4499821"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "6D30F1CB-4BD6-48F8-8EC4-5F472C1C8A8E",
+    "title": "丁禾的周末露营习惯",
+    "body": "丁禾偏好周六自提、周日归还，希望出发前确认配件齐全并及时看到押金进度。",
+    "category": "life",
+    "updated": -200000,
+    "source": "租客访谈",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "周末短途露营",
+      "3": "更关注归还后的退款节点"
+    },
+    "links": [
+      "B5B431D2-ADCB-4D17-A707-5223E4499821"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "7A913F42-E86D-4EA5-81B1-4D6B020C7971",
+    "title": "夜航故事会无障碍字幕验收",
+    "body": "桥灯字幕工作室为纸风车剧场提供阿弥语与中文字幕。活动已举行，播放版本和延迟样本仍有争议，验收未闭合。",
+    "category": "projects",
+    "updated": -2592000,
+    "source": "L-验收依据.md",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "语言抽查、剧场播放、观众可见性和交付清单共同验收",
+      "1": "许禾协调；丁穗审校；孟简播放；罗苗代表主办",
+      "2": "11月21日活动结束，待共同核验A/B版本"
+    },
+    "links": [
+      "EF57B31A-50B1-4F47-9AA0-A4E6A77BE006",
+      "3CA5A9E1-52B8-4D6F-AABC-D7F14AD56D52"
+    ],
+    "pinned": true,
+    "evidenceQuotes": [
+      {
+        "id": "E1B84A82-7C92-4AA4-9F43-9E9B99E10F42",
+        "source": "materials",
+        "title": "L-验收依据.md",
+        "location": "L7",
+        "quote": "双方约定，验收包括语言抽查、剧场播放、观众可见性和交付清单四项，任何一项未闭合都不能单凭文件上传记录认定整场验收完成。",
+        "ref": ""
+      },
+      {
+        "id": "57C22D48-052D-4720-94DB-E873E8C842D7",
+        "source": "materials",
+        "title": "L-验收依据.md",
+        "location": "L27",
+        "quote": "工作室的发送记录显示11月21日17:42提交了名为 show-final-B 的字幕包；主办方收件记录显示17:44收到的是 show-final-A。",
+        "ref": ""
+      }
+    ]
+  },
+  {
+    "id": "EF57B31A-50B1-4F47-9AA0-A4E6A77BE006",
+    "title": "许禾",
+    "body": "桥灯项目协调，负责约共同核验时间，不单独裁定播放版本。",
+    "category": "people",
+    "updated": -2592000,
+    "source": "L-验收依据.md",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "工作室协调人",
+      "3": "约定双方核验"
+    },
+    "links": [
+      "7A913F42-E86D-4EA5-81B1-4D6B020C7971"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "3CA5A9E1-52B8-4D6F-AABC-D7F14AD56D52",
+    "title": "丁穗",
+    "body": "语言负责人，准备第27条两版差异。",
+    "category": "people",
+    "updated": -2592000,
+    "source": "L-验收依据.md",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "阿弥语审校"
+    },
+    "links": [
+      "7A913F42-E86D-4EA5-81B1-4D6B020C7971"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "A61C3E03-1830-4C24-8E79-745E09FC9899",
+    "title": "共同核对字幕包与播放日志",
+    "body": "对照A、B文件指纹和第27条；日志缺失时起草事实边界说明。",
+    "category": "tasks",
+    "updated": -2592000,
+    "source": "L-验收依据.md",
+    "isPrivate": false,
+    "state": 1,
+    "importance": 2,
+    "fields": {
+      "1": "许禾",
+      "4": "罗苗确认可提供的日志范围",
+      "5": "双方确认清单或签署事实边界说明"
+    },
+    "links": [
+      "7A913F42-E86D-4EA5-81B1-4D6B020C7971",
+      "EF57B31A-50B1-4F47-9AA0-A4E6A77BE006"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "C8A4D267-09C8-40A8-B5F2-B7A1702A7BEA",
+    "title": "上传记录不等于验收完成",
+    "body": "本次约定需覆盖四项，不能以单一上传记录替代。",
+    "category": "knowledge",
+    "updated": -2592000,
+    "source": "L-验收依据.md",
+    "isPrivate": false,
+    "state": 1,
+    "epistemicKind": "fact",
+    "fields": {
+      "0": "本次夜航故事会"
+    },
+    "links": [
+      "7A913F42-E86D-4EA5-81B1-4D6B020C7971"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "C141196A-C0C2-4995-871B-4F80B5DC4512",
+    "title": "延迟归因尚待复核",
+    "body": "人工样本与操作员对一次停顿的解释不同，推测需要共同复核；尚不能归责。",
+    "category": "knowledge",
+    "updated": -2592000,
+    "source": "L-验收依据.md",
+    "isPrivate": false,
+    "state": 6,
+    "epistemicKind": "inference",
+    "fields": {
+      "1": "两份记录保留，录影授权待确认"
+    },
+    "links": [
+      "7A913F42-E86D-4EA5-81B1-4D6B020C7971"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "2863F7DB-8DBD-4DDC-AC65-CE582DAB2ED2",
+    "title": "前排字幕试坐",
+    "body": "试坐者反馈仰视疲劳，加大字号又会挤掉末尾，尚未定版。",
+    "category": "life",
+    "updated": -2678400,
+    "source": "L-验收依据.md",
+    "isPrivate": false,
+    "state": 3,
+    "fields": {
+      "0": "联排观众席试坐"
+    },
+    "links": [
+      "7A913F42-E86D-4EA5-81B1-4D6B020C7971"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "8354B48C-F537-4FD9-9EAB-8355A3698AE3",
+    "title": "西桥库房摄影棚改建投资",
+    "body": "拟租赁仓储厂房改建小型广告及产品摄影棚；租约、用途、设备和经营假设均待核验，尚未投资。",
+    "category": "projects",
+    "updated": -3600,
+    "source": "虚构尽调纪要",
+    "isPrivate": false,
+    "state": 0,
+    "fields": {
+      "0": "确认合法用途、投入上限及可执行排期后再作投资决定",
+      "1": "陈实统筹投资；马会负责经营；郑芳提供权属链；何宁核验排期",
+      "2": "尽调阶段，尚未签约或交付",
+      "3": "产权授权、消防用途、免租起算和真实订单未确认",
+      "4": "M-核心纪要.md及独立材料"
+    },
+    "links": [
+      "E184407A-5BE7-49CC-AEBB-9A00A32C6915",
+      "2B2B9E42-17D0-4E34-AC26-8241285B2E10",
+      "7499BC3D-F92B-42AA-9B0C-EFDC331B3D0F",
+      "A3D08EAE-4A98-4593-A435-EED50FAE8683"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "商业摄影棚租赁",
+    "investmentStage": "dueDiligence",
+    "projectProfile": {
+      "summary": "尽调仓储改建摄影棚的租约、设备投入与订单质量，尚未投决。",
+      "background": "小满影像拟租用西桥库房南侧一层，由陈实评估投资。",
+      "productTech": "提供小型广告及产品摄影场地、基础灯具和现场服务。",
+      "marketCompetition": "客户可选择其他摄影棚或自搭场地；价格与服务范围尚需询价比较。",
+      "keyQuestions": [
+        {
+          "question": "产权人是否允许转租和改造，拟定用途能否获准？",
+          "suggestedAction": "核验原件和主管部门书面意见"
+        },
+        {
+          "question": "预计利用率是否以真实订单和一致分母计算？",
+          "suggestedAction": "核对询价、定金、进场和退款"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "source": "materials",
+        "title": "M-核心纪要.md",
+        "location": "L11",
+        "quote": "郑芳说：“装卸区白天可以共用，但货车不能堵消防通道。”这句话只能证明会上提出了限制，不能证明具体装卸位置已经获得许可。",
+        "ref": null
+      }
+    ]
+  },
+  {
+    "id": "E184407A-5BE7-49CC-AEBB-9A00A32C6915",
+    "title": "陈实",
+    "body": "拟投资人，要求权属和用途核清后再讨论付款。",
+    "category": "people",
+    "updated": -7200,
+    "source": "虚构会谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "投资负责人",
+      "1": "个人投资人"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "2B2B9E42-17D0-4E34-AC26-8241285B2E10",
+    "title": "马会",
+    "body": "小满影像负责人，负责租约谈判和经营方案。",
+    "category": "people",
+    "updated": -7200,
+    "source": "虚构会谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "拟承租经营方负责人"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "7499BC3D-F92B-42AA-9B0C-EFDC331B3D0F",
+    "title": "郑芳",
+    "body": "禾木仓储场地代表，负责提供授权链和场地资料。",
+    "category": "people",
+    "updated": -7200,
+    "source": "虚构会谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "场地代表"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "A3D08EAE-4A98-4593-A435-EED50FAE8683",
+    "title": "何宁",
+    "body": "运营顾问，负责排期和订单证据核验。",
+    "category": "people",
+    "updated": -7200,
+    "source": "虚构会谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "经营核验顾问"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "AAEC7A97-1E94-482B-91D7-CA07E2D11F68",
+    "title": "核验产权及转租授权链",
+    "body": "郑芳携产权证明、主租约和授权原件，与陈实逐项核对期限及改造权；风险是授权不足或期限短于拟租期。",
+    "category": "tasks",
+    "updated": -1800,
+    "source": "虚构纪要",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "1": "郑芳",
+      "2": "陈实",
+      "5": "原件核对清单与书面确认"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3",
+      "7499BC3D-F92B-42AA-9B0C-EFDC331B3D0F"
+    ],
+    "pinned": true,
+    "importance": 2,
+    "deadline": 259200
+  },
+  {
+    "id": "F2BE4B62-4860-4A7B-99B2-744487F2E133",
+    "title": "核对排期与真实订单",
+    "body": "何宁逐条匹配客户同意后的询价、定金、进场及退款；风险是重复询价被当成订单。",
+    "category": "tasks",
+    "updated": -1800,
+    "source": "虚构纪要",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "1": "何宁",
+      "2": "陈实",
+      "5": "含分母和证据状态的排期表"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3",
+      "A3D08EAE-4A98-4593-A435-EED50FAE8683"
+    ],
+    "pinned": false,
+    "importance": 2,
+    "deadline": 432000
+  },
+  {
+    "id": "38A0912E-B687-4FB9-927F-10C3C9377E3D",
+    "title": "取得用途及消防书面意见",
+    "body": "马会带平面图和拟经营内容咨询相关主管部门，记录适用程序和整改条件；风险是现有仓储条件不能覆盖摄影活动。",
+    "category": "tasks",
+    "updated": -1800,
+    "source": "虚构纪要",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "1": "马会",
+      "2": "陈实",
+      "5": "书面意见或咨询记录及整改清单"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3",
+      "2B2B9E42-17D0-4E34-AC26-8241285B2E10"
+    ],
+    "pinned": false,
+    "importance": 2,
+    "deadline": 604800
+  },
+  {
+    "id": "CD63BAA3-9478-4C32-893C-033BC91E7C51",
+    "title": "完善包场报价与取消条款",
+    "body": "马会提供工作日、搭景、超时和取消的条款草案，向三个询价方测试；风险是低价承诺遗漏清场成本。",
+    "category": "tasks",
+    "updated": -1800,
+    "source": "虚构纪要",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "1": "马会",
+      "2": "何宁",
+      "5": "带版本及客户反馈的报价草案"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3"
+    ],
+    "pinned": false,
+    "importance": 1,
+    "deadline": 691200
+  },
+  {
+    "id": "E51E9A20-9099-49DE-9A2C-E7A2367DFB06",
+    "title": "利用率口径分歧",
+    "body": "十二个占用日除以二十可售日为60%，除以三十自然日为40%；占用并不等于已付费。",
+    "category": "knowledge",
+    "updated": -1800,
+    "source": "虚构纪要",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "模拟单月口径比较",
+      "1": "尚需核验实际成交及维护占用"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3"
+    ],
+    "pinned": false,
+    "epistemicKind": "fact"
+  },
+  {
+    "id": "3555AA9B-1C8B-455F-ACD3-878C5F54F9AC",
+    "title": "先小规模试运营的看法",
+    "body": "何宁认为先租赁部分灯具可以降低设备错配；这是观点，尚未用供应商成本比较证实。",
+    "category": "knowledge",
+    "updated": -1800,
+    "source": "虚构访谈",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "开业初期设备决策"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3"
+    ],
+    "pinned": false,
+    "epistemicKind": "opinion"
+  },
+  {
+    "id": "B20858A7-3F41-4F92-9E4D-114B33DC2E91",
+    "title": "周敏的现场工作安排",
+    "body": "周敏计划探场当天预留午间休息和交通缓冲，避免现场会连续排满；日期待定。",
+    "category": "life",
+    "updated": -3600,
+    "source": "虚构个人计划",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "探场日安排",
+      "2": "西桥库房周边"
+    },
+    "links": [
+      "8354B48C-F537-4FD9-9EAB-8355A3698AE3"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "e6bf2309-e751-41f1-9c0f-149408067dea",
+    "title": "小步停车：旧桥核心城区试点",
+    "body": "初筛两处通勤自行车停车点，重点核实雨天需求、通道占用、夜间责任与月票边界。",
+    "category": "projects",
+    "updated": -86400,
+    "source": "虚构初筛底稿",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "0": "核对有效容量及夜间责任",
+      "1": "许禾统筹，田小满负责班组"
+    },
+    "links": [
+      "1e31c721-376f-4af5-9ff5-a470468e1237",
+      "4c3fc9ea-9424-426d-8762-fb976e800ddb"
+    ],
+    "pinned": true,
+    "projectType": "investment",
+    "sector": "通勤自行车停车服务",
+    "investmentStage": "initialScreening",
+    "projectProfile": {
+      "summary": "两处物业场地试行定点停放与夜间巡查，需求和责任仍待核验。",
+      "background": "旧桥商务街与市集后街采用限期试点，未签正式长期协议。",
+      "productTech": "停车票、现场引导和巡场交接。",
+      "marketCompetition": "免费露天车架与楼宇内部车库构成替代。",
+      "keyQuestions": [
+        {
+          "question": "雨天有效容量和需求是否足以覆盖巡场成本？",
+          "suggestedAction": "同口径观察并核对班次费用"
+        },
+        {
+          "question": "夜间服务是巡查还是保管，损失由谁承担？",
+          "suggestedAction": "取得物业与运营方书面条款"
+        }
+      ]
+    },
+    "evidenceQuotes": [
+      {
+        "source": "materials",
+        "title": "N-初筛底稿.md",
+        "location": "L8",
+        "quote": "数字是画线数，不是承诺容量。",
+        "ref": null
+      }
+    ]
+  },
+  {
+    "id": "1e31c721-376f-4af5-9ff5-a470468e1237",
+    "title": "许禾（停车试点研究员）",
+    "body": "初筛研究员，负责将物业说法与班组原始记录分开核验。",
+    "category": "people",
+    "updated": -172800,
+    "source": "虚构研究记录",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "研究与访谈"
+    },
+    "links": [
+      "e6bf2309-e751-41f1-9c0f-149408067dea"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "4c3fc9ea-9424-426d-8762-fb976e800ddb",
+    "title": "田小满",
+    "body": "小步停车班长，负责排班、入口提示和交接。",
+    "category": "people",
+    "updated": -259200,
+    "source": "虚构班组记录",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "运营班长"
+    },
+    "links": [
+      "e6bf2309-e751-41f1-9c0f-149408067dea"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "54c8f532-d722-445f-b5c8-3f418b4d0fe2",
+    "title": "核对跨月月票到期规则",
+    "body": "用月末购买样例比对账单、客服答复和用户提示。",
+    "category": "tasks",
+    "updated": -3600,
+    "source": "虚构复议纪要",
+    "isPrivate": false,
+    "state": 1,
+    "fields": {
+      "1": "田小满",
+      "4": "需要账单样张"
+    },
+    "links": [
+      "e6bf2309-e751-41f1-9c0f-149408067dea"
+    ],
+    "pinned": false,
+    "importance": 2
+  },
+  {
+    "id": "b752e4b4-7bc0-4609-971e-b56f26d8b758",
+    "title": "取得夜间责任书面答复",
+    "body": "等待物业与运营方分别确认巡查、保管和损失处理。",
+    "category": "tasks",
+    "updated": -7200,
+    "source": "虚构复议纪要",
+    "isPrivate": false,
+    "state": 3,
+    "fields": {
+      "1": "许禾",
+      "4": "等待物业书面答复"
+    },
+    "links": [
+      "e6bf2309-e751-41f1-9c0f-149408067dea"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "db7e8706-c4bb-4fb3-a399-a27ea8446eea",
+    "title": "撤下含糊夜间宣传",
+    "body": "复议后已暂停使用安心过夜字样，现场旧牌另行清点。",
+    "category": "tasks",
+    "updated": -10800,
+    "source": "虚构复议纪要",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "5": "线上宣传页下线记录"
+    },
+    "links": [
+      "e6bf2309-e751-41f1-9c0f-149408067dea"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "33db8cc1-2f82-4531-87c0-556946c88cbb",
+    "title": "容量应按可用时段计算",
+    "body": "许禾认为应以各时段实际开放车位作为经营比较的分母，画线数会掩盖卸货等限制。",
+    "category": "knowledge",
+    "updated": -14000,
+    "source": "虚构初筛底稿",
+    "isPrivate": false,
+    "state": 4,
+    "fields": {
+      "0": "旧桥试点",
+      "1": "东口卸货时减少六位"
+    },
+    "links": [
+      "e6bf2309-e751-41f1-9c0f-149408067dea"
+    ],
+    "pinned": false,
+    "epistemicKind": "opinion"
+  },
+  {
+    "id": "3fac52fa-ef07-45ec-82b9-1999ca0db89d",
+    "title": "持续降雨后的使用量预测",
+    "body": "若连续降雨一周，西口日均停放量可能降到十五辆以下；缺少连续观测，待确认。",
+    "category": "knowledge",
+    "updated": -15000,
+    "source": "虚构待核问题",
+    "isPrivate": false,
+    "state": 0,
+    "fields": {
+      "0": "西口棚"
+    },
+    "links": [
+      "e6bf2309-e751-41f1-9c0f-149408067dea"
+    ],
+    "pinned": false
+  },
+  {
+    "id": "f6eb1c0c-ff8a-4f41-aec8-87c15d2cef74",
+    "title": "罗敏的通勤选择",
+    "body": "罗敏常在工作日骑车到旧桥，遇暴雨会考虑改乘公共交通；这只是个人习惯。",
+    "category": "life",
+    "updated": -19000,
+    "source": "虚构用户访谈",
+    "isPrivate": false,
+    "state": 2,
+    "fields": {
+      "0": "工作日通勤"
+    },
+    "links": [
+      "e6bf2309-e751-41f1-9c0f-149408067dea"
+    ],
+    "pinned": false
+  }
+]

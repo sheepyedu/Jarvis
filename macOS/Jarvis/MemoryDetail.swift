@@ -324,7 +324,7 @@ struct MemoryDetail: View {
                                 }.buttonStyle(DeskTextLinkStyle())
                                     .deskSheet(isPresented: $showingEvidence) {
                                         TimelineEvidence(
-                                            event: TimelineEvent(memory: item), history: DreamRuntime.shared.history)
+                                            event: TimelineEvent(memory: item), history: app.memoryRuntime.history)
                                     }
                             } else {
                                 Text(item.source.isEmpty ? app.t("手动记录", "Manual") : MemoryRecord.sourceLabel(item.source))
@@ -420,7 +420,7 @@ struct MemoryDetail: View {
                             Label(app.t("新建关联", "Create linked"), deskIcon: "link.badge.plus")
                         }.fixedSize()
                     }
-                    if !item.isPrivate {
+                    if !item.isPrivate && !app.isDemo {
                         if item.category == .people {
                             Button {
                                 summarizing = item
@@ -463,7 +463,7 @@ struct MemoryDetail: View {
                     app.flash(app.t("记忆已变更或无法保存。", "Memory changed or could not be archived."))
                     return
                 }
-                if item.category == .people {
+                if item.category == .people && !app.isDemo {
                     UserDefaults.standard.set(true, forKey: "jarvis.people.hideSample")
                 }
                 app.flash(app.t("已移入归档库", "Moved to Archive"))

@@ -240,7 +240,8 @@ enum TopicChecks {
             let view = NSHostingView(
                 rootView:
                     page.frame(maxWidth: .infinity, maxHeight: .infinity).padding(20).background(DeskBackground())
-                    .environment(\.locale, app.locale).environmentObject(app).environmentObject(store))
+                    .environment(\.locale, app.locale).environmentObject(app).environmentObject(store)
+                    .environmentObject(app.memoryRuntime))
             view.frame = frame
             window.contentView = view
             try await Task.sleep(for: .milliseconds(220))

@@ -7,7 +7,7 @@ import SwiftUI
 struct MemoryProjectDetailDrawer: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
 
     let initial: MemoryRecord
     let preview: Bool
@@ -142,7 +142,7 @@ struct MemoryProjectDetailDrawer: View {
                 Spacer()
 
                 let blockedPrivate = row.isPrivate && app.effectiveHomeAccess != .full
-                let chatDisabled = preview || blockedPrivate
+                let chatDisabled = preview || blockedPrivate || app.isDemo
                 Button {
                     guard !chatDisabled else { return }
                     let wasChosen = app.chosen.contains(row.id)

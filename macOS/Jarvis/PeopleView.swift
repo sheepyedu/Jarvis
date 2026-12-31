@@ -48,7 +48,7 @@ struct PeopleView: View {
     }
     @State private var activityCache: [String: ActivityResult] = [:]
 
-    private var activitySources: [String: ActivitySource] { Self.sources(in: hub) }
+    private var activitySources: [String: ActivitySource] { app.isDemo ? [:] : Self.sources(in: hub) }
     static func sources(in hub: ConnectorHub) -> [String: ActivitySource] {
         var sources: [String: ActivitySource] = [:]
         let hour = Int(Date().timeIntervalSince1970 / 3600)
@@ -177,10 +177,12 @@ struct PeopleView: View {
                     } label: {
                         Label(app.t("添加人物", "Add person"), deskIcon: "person.badge.plus")
                     }
-                    DeskMenuAction {
-                        importing = true
-                    } label: {
-                        Label(app.t("导入联系人", "Import contacts"), deskIcon: "square.and.arrow.down")
+                    if !app.isDemo {
+                        DeskMenuAction {
+                            importing = true
+                        } label: {
+                            Label(app.t("导入联系人", "Import contacts"), deskIcon: "square.and.arrow.down")
+                        }
                     }
                 } label: {
                     if standalone {

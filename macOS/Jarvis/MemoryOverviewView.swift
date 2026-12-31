@@ -45,7 +45,7 @@ private struct OverviewColumns: Layout {
 struct MemoryOverviewView: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -78,7 +78,7 @@ struct MemoryOverviewView: View {
             VStack(alignment: .leading, spacing: 18) {
                 todayOverviewCard(now: now, dailyDigest: daily, daySummary: fallback)
                 OverviewColumns {
-                    if !preview {
+                    if !preview && !app.isDemo {
                         MemoryChat().deskMeasure("记忆对话框", .region)
                     }
                     MemoryStatsCard(
@@ -227,7 +227,19 @@ struct MemoryOverviewView: View {
         .accessibilityIdentifier("memory.pendingChanges")
     }
 
-    private func organizeActionCluster(now: Date, compact: Bool) -> some View {
+    @ViewBuilder private func organizeActionCluster(now: Date, compact: Bool) -> some View {
+        if app.isDemo {
+            Button(app.t("在本机整理", "Organize locally")) {
+                runtime.triggerImmediateOrganize(app: app, memories: store)
+            }
+            .buttonStyle(.deskPrimary)
+            .disabled(store.localWork.isEmpty)
+        } else {
+            organizeControls(now: now, compact: compact)
+        }
+    }
+
+    private func organizeControls(now: Date, compact: Bool) -> some View {
         let isRunning = runtime.running != nil
         let nextText = runtime.nextAutoOrganizeText(english: app.english, now: now)
 
@@ -413,8 +425,8 @@ struct MemoryOverviewView: View {
 
     // MARK: - 2. Recent Memories Section (`最近记忆`)
 
-    private func recentMemoriesSection(now: Date, topicIndex: TopicIndex) -> some View {
-        let recent = Array(
+    static func recentMemories(_ records: [MemoryRecord]) -> [MemoryRecord] {
+        Array(
             records.sorted { lhs, rhs in
                 if lhs.effectiveCreatedAt != rhs.effectiveCreatedAt {
                     return lhs.effectiveCreatedAt > rhs.effectiveCreatedAt
@@ -423,6 +435,10 @@ struct MemoryOverviewView: View {
             }
             .prefix(10)
         )
+    }
+
+    private func recentMemoriesSection(now: Date, topicIndex: TopicIndex) -> some View {
+        let recent = Self.recentMemories(records)
         let grouped = groupedByDay(recent)
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -667,7 +683,8 @@ struct MemoryOverviewView: View {
                 if let record = item.record {
                     onOpenRecord(record)
                 } else {
-                    app.navigate(.todos)
+                    if app.isDemo { onJumpToTodos() }
+                    else { app.navigate(.todos) }
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
@@ -1056,7 +1073,7 @@ private struct PriorityTodoItem: Identifiable {
 
 private struct OrganizeSettingsSheet: View {
     @EnvironmentObject private var app: JarvisStore
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
     @Environment(\.deskDismiss) private var dismiss
 
     @Environment(\.colorScheme) private var scheme

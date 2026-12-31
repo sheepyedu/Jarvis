@@ -799,7 +799,7 @@ import WebKit
                     let view = NSHostingView(rootView: Group {
                         if id == "remember-input" || id == "folded" { content }
                         else { DeskPanelCard { content } }
-                    }.environmentObject(state).environmentObject(memory)
+                    }.environmentObject(state).environmentObject(memory).environmentObject(state.memoryRuntime)
                         .environment(\.locale, Locale(identifier: en ? "en_US" : "zh_CN"))
                         .environment(\.colorScheme, dark ? .dark : .light))
                     let size = view.fittingSize

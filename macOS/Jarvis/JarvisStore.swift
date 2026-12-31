@@ -68,6 +68,9 @@ struct Entry: Codable, Identifiable, Equatable {
     var provider: String? = nil
     var model: String? = nil
     var attachments: [String]? = nil
+    // Local to the desk. Mobile sync and older clients only need the display names.
+    // Keep one slot per attachment, including temporary images that expire after send.
+    var attachmentBookmarks: [Data?]? = nil
     var activity: ChatActivity? = nil
     var agentReceipts: [UUID]? = nil
     var guidance: Bool? = nil
@@ -77,6 +80,39 @@ struct Entry: Codable, Identifiable, Equatable {
     var failure: ChatFailure? = nil
     var voice: Bool? = nil
     var interrupted: Bool? = nil
+
+    mutating func setAttachments(_ files: [URL], temporary: Set<URL>, pastedImage: String) {
+        attachments = files.map { temporary.contains($0) ? pastedImage : $0.lastPathComponent }
+        guard !files.isEmpty else { attachmentBookmarks = nil; return }
+        attachmentBookmarks = files.map { url in
+            guard !temporary.contains(url), url.isFileURL,
+                let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                info.isRegularFile == true, info.isSymbolicLink != true else { return nil }
+            return try? url.bookmarkData(options: .minimalBookmark)
+        }
+    }
+
+    struct Attachment: Equatable, Sendable {
+        let name: String
+        fileprivate let bookmark: Data
+
+        var url: URL? {
+            var stale = false
+            guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
+                                     relativeTo: nil, bookmarkDataIsStale: &stale),
+                  !stale, url.isFileURL, url.host?.isEmpty != false, url.lastPathComponent == name else { return nil }
+            return url
+        }
+    }
+
+    func attachment(at index: Int) -> Attachment? {
+        // A name alone cannot identify an original. Never search the current chat folder.
+        guard let attachments, attachments.indices.contains(index),
+            let attachmentBookmarks, attachmentBookmarks.count == attachments.count,
+            let bookmark = attachmentBookmarks[index]
+        else { return nil }
+        return Attachment(name: attachments[index], bookmark: bookmark)
+    }
 }
 struct ChatLog: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -218,6 +254,11 @@ struct DeskNotice: Identifiable {
 
 @MainActor final class JarvisStore: ObservableObject {
     let tour: TourFlow
+    // The interactive sample has its own history and no connector or chat session.
+    var demoRuntime: DreamRuntime?
+    var isDemo: Bool { demoRuntime != nil }
+    var memoryRuntime: DreamRuntime { demoRuntime ?? .shared }
+    var memoryPreferences: UserDefaults { sidebarDefaults ?? .standard }
     // Navigation is read by a handful of views. Keep the will-change events
     // needed by voice, without invalidating every transcript cell, project and
     // person via the store-wide ObservableObject publisher on each click.
@@ -450,6 +491,7 @@ struct DeskNotice: Identifiable {
     @Published private var localAccount: WorkAccount?
     var account: WorkAccount? {
         get {
+            if isDemo { return WorkAccount(signedIn: false) }
             if ConnectorAI.enabled {
                 return WorkAccount(signedIn: WorkBridge.resolve("codex") != nil, plan: "Responses API")
             }
@@ -1264,13 +1306,11 @@ struct DeskNotice: Identifiable {
         let agent = client.provider
         let selection = client.settings ?? .standard(agent)
         let access = client.access
-        let question = Entry(
-            user: true, text: text, contextCount: attached.count, scope: access.rawValue, provider: agent.rawValue,
-            model: selection.model,
-            attachments: fileURLs.map {
-                chatInput.temporaryFiles.contains($0) ? t("粘贴图片", "Pasted image") : $0.lastPathComponent
-            })
         let temp = chatInput.temporaryFiles.intersection(fileURLs)
+        var question = Entry(
+            user: true, text: text, contextCount: attached.count, scope: access.rawValue, provider: agent.rawValue,
+            model: selection.model)
+        question.setAttachments(fileURLs, temporary: temp, pastedImage: t("粘贴图片", "Pasted image"))
         chatInput.temporaryFiles.subtract(temp)
         if let queued {
             pausedChats.remove(id)
