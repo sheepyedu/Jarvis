@@ -132,6 +132,7 @@ import UniformTypeIdentifiers
         precondition(records.filter(library.filter.matches) == records)
         print("Checked local name search with source filters and the exact approval list.")
         print("Checked source tabs, file type combinations, hidden uploads, empty results and reset.")
+        try await checkDemoLibrary(root)
         if CommandLine.arguments.count > 2 {
             let catalog = MemoryStore(folder: root)
             let suite = "jarvis.materials.test." + UUID().uuidString
@@ -174,6 +175,76 @@ import UniformTypeIdentifiers
             app.navigate(.page(.memory))
             try await render("overview", grid: false, width: 1020)
         }
+    }
+
+    @MainActor static func checkDemoLibrary(_ root: URL) async throws {
+        let source = URL(fileURLWithPath: "Resources/DemoLibrary", isDirectory: true)
+        let fm = FileManager.default
+        let control = root.appendingPathComponent("control/memory")
+        let controlStore = MemoryStore(folder: control)
+        precondition(controlStore.add(title: "Control", body: "Keep this library intact"))
+        let untouched = controlStore.records
+        let sample = try await DemoLibrary.open(from: source, in: root)
+        let app = sample.app
+        let memory = sample.memory
+        let original = memory.records
+        precondition(app.isDemo && app.memoryRuntime !== DreamRuntime.shared && app.account?.signedIn == false)
+        precondition(Set(original.map(\.category)) == Set(MemoryCategory.allCases))
+        precondition(Set(original.compactMap(\.investmentStage)) == Set(InvestmentStage.allCases))
+        precondition(original.allSatisfy { $0.category.states.indices.contains($0.state) })
+        let copies = app.materials.records
+        let formats = Set(copies.map { $0.fileURL.pathExtension.lowercased() })
+        precondition(formats.isSuperset(of: ["md", "txt", "csv", "eml", "html", "docx", "xlsx", "pdf"]))
+        let skipped = try await MaterialDream.noText(in: copies, store: app.materials.store)
+        precondition(!skipped.isEmpty && skipped.allSatisfy { ["txt", "pdf"].contains($0.fileURL.pathExtension) })
+        let csv = copies.first { $0.fileURL.pathExtension == "csv" }!
+        let mixed = try await app.materials.prepareApproval([csv] + skipped, app: app)
+        precondition(mixed == nil && app.materials.notice.contains("1") && app.materials.noText == Set(skipped))
+        let other = JarvisStore(dataFolder: root.appendingPathComponent("control/desktop"))
+        let normal = try await other.materials.store.upload(csv.fileURL).record
+        let blank = try await other.materials.store.upload(skipped.first { $0.fileURL.pathExtension == "txt" }!.fileURL).record
+        let consent = try await other.materials.prepareApproval([blank, normal], app: other)
+        precondition(consent?.files == [normal] && consent?.skipped == [blank])
+        precondition(MaterialLibrary.Operation.analyzing.failureTitle(false) == "提炼失败")
+        precondition(MaterialLibrary.Operation.importing.failureTitle(true) == "Import failed")
+
+        let view = NSHostingView(rootView: DemoMemoryPage().environmentObject(app)
+            .environmentObject(memory).defaultAppStorage(sample.preferences))
+        view.frame = NSRect(x: 0, y: 0, width: 1050, height: 670)
+        for category: MemoryCategory? in [nil, .projects, .tasks, .people, .knowledge, .life] {
+            app.filterLibrary(category)
+            view.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        app.openMaterials()
+        view.layoutSubtreeIfNeeded()
+        let pair = app.desk.taskPairs!.first!
+        let task = memory.records.first { $0.id == pair.task }!
+        memory.chooseTopicState(4, for: task)
+        app.syncTasks()
+        precondition(app.desk.todos.first(where: { $0.id == pair.todo })?.finished != nil)
+        let note = memory.records.first { $0.category == .knowledge }!
+        precondition(memory.archive(note, app: app))
+        try memory.restoreArchived(memory.allRecords.first { $0.id == note.id }!, app: app)
+        precondition(memory.records.contains { $0.id == note.id })
+        let project = original.first { $0.category == .projects && !$0.evidenceIDs.isEmpty }!
+        let ref = project.evidenceIDs[0]
+        let material = copies.first { MaterialDream.reference($0) == ref }!
+        let evidence = try await TimelineEvent.evidence(ref, history: app.memoryRuntime.history, app: app)
+        precondition(evidence.text.contains(project.evidenceQuotes!.first!.quote))
+        _ = try await app.memoryRuntime.revoke(material, app: app, library: memory)
+        precondition(!memory.allRecords.contains { $0.id == project.id } && app.materials.records.count == copies.count - 1)
+        try sample.clear()
+        precondition(!fm.fileExists(atPath: sample.root.path))
+        let reset = try await DemoLibrary.open(from: source, in: root)
+        precondition(reset.root != sample.root && reset.memory.records.map(\.id) == original.map(\.id))
+        precondition(reset.app.materials.records.count == copies.count && reset.memory.pendingChanges.isEmpty)
+        precondition(reset.memory.records.first { $0.id == task.id }?.state == task.state)
+        try reset.clear()
+        precondition(!fm.fileExists(atPath: reset.root.path) && MemoryStore(folder: control).records == untouched)
+        let retained = try await other.materials.store.verify([normal, blank])
+        precondition(retained && other.desk.todos.isEmpty && !other.isDemo)
+        print("PASS demo: \(original.count) records, \(copies.count) materials, \(skipped.count) blank, local task sync, archive, citations, revocation, reset and cleanup")
     }
 
     @MainActor static func checkPreviewSamples(_ root: URL, library: MaterialLibrary) async throws {

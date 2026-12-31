@@ -33,11 +33,77 @@ import SQLite3
             try gateDBackwardCompatLinksAndAnalytics(root)
             try gateEDeepDiscoveryRevocationAndPerformance(root)
             try gateFSearchRankingBucketsAndDiagnostics(root)
+            try projectRegressions(root)
             print("PASS Dreaming V4.0 & Investor Memory Asset Verification Suite (Gates A–F)")
         } catch {
             print("FAIL Dreaming V4.0:", error)
             exit(1)
         }
+    }
+
+    static func projectRegressions(_ root: URL) throws {
+        let base = root.appendingPathComponent("project-regressions")
+        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let folder = base.appendingPathComponent("memory")
+        let memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let ref = DreamInputs.reference("materials", "minutes")
+        let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                             replay: false, rows: [], history: DreamHistory(), materialScope: [ref], allowed: { true })
+        let entry = DreamEntry(stage: .increment, start: pass.start, end: now, replay: false)
+        let draft = DreamPass.Draft(entry: entry, response: [
+            "relations": [["岚栖机器人", "核查样机"], ["确认交付", "岩序装备"]],
+        ], creates: [
+            ("todo_create", ["text": "核查样机"], now),
+            ("memory_create", ["category": "projects", "title": "岚栖机器人", "body": "复核中",
+                               "projectProfile": ["summary": "样机复核阶段", "productTech": "试点 6 家"]], now),
+            ("memory_create", ["category": "projects", "title": "岩序装备", "body": "待交付"], now),
+            ("memory_create", ["category": "projects", "title": "内部项目", "body": "私密", "isPrivate": true], now),
+            ("memory_create", ["category": "projects", "title": "AI", "body": "独立项目"], now),
+            ("todo_create", ["text": "确认交付"], now),
+            ("todo_create", ["text": "复核岩序装备合同"], now),
+            ("todo_create", ["text": "比较岩序装备与岚栖机器人"], now),
+            ("todo_create", ["text": "检查内部项目准备情况"], now),
+            ("todo_create", ["text": "Check MAIL delivery"], now),
+        ], index: [:])
+        let (_, receipt, _) = try pass.install(draft, all: [], unavailable: [])
+        let rows = MemoryStore(folder: folder).records
+        let index = TopicIndex(rows)
+        guard var project = rows.first(where: { $0.title == "岚栖机器人" }),
+              let second = rows.first(where: { $0.title == "岩序装备" }) else { throw Failure(check: "J62 projects") }
+        try expect(receipt.addedTodos == 6 && receipt.linked == 3 && app.desk.taskPairs?.count == 6 &&
+            index[project].map(\.title) == ["核查样机"] &&
+            Set(index[second].map(\.title)) == ["确认交付", "复核岩序装备合同"] &&
+            rows.filter { $0.category == .tasks }.allSatisfy { $0.exposedSources == [ref] },
+            "J62 both relation orders, unique fallback, ambiguity and material provenance survive reload")
+        project.projectProfile?.productTech = "试点 7 家"
+        try expect(memory.save(project), "J45 save")
+        let reloaded = MemoryStore(folder: folder)
+        let log = reloaded.records.first(where: { $0.id == project.id })?.changeLog?.last
+        let change = reloaded.pendingChanges.first
+        try expect(log?.summary == "更新产品技术" && log?.before == "产品技术 · 试点 6 家" &&
+            log?.after == "产品技术 · 试点 7 家" && change?.beforeSummary == log?.before &&
+            change?.afterSummary == log?.after, "J45 actual field in both history and pending changes")
+        project = reloaded.records.first { $0.id == project.id }!
+        project.projectProfile?.marketCompetition = "新增方案"
+        try expect(reloaded.save(project) && reloaded.pendingChanges.first?.beforeSummary == "市场竞争 · 未设置" &&
+                   reloaded.pendingChanges.first?.afterSummary == "市场竞争 · 新增方案", "J45 consecutive edits stay paired by field")
+        project = reloaded.records.first { $0.id == project.id }!
+        project.projectProfile?.background = "新增背景"
+        project.projectProfile?.marketCompetition = nil
+        try expect(reloaded.save(project) && reloaded.pendingChanges.first?.afterSummary == "项目背景 · 新增背景 / 市场竞争 · 未设置",
+                   "J45 multiple profile changes and clearing a value")
+        let unclassified = try JSONDecoder().decode(DailyKeyEvent.self, from: Data(#"{"title":"预计下月量产，仍待确认"}"#.utf8))
+        let fact = try JSONDecoder().decode(DailyKeyEvent.self, from: Data(#"{"title":"已确认","epistemicKind":"fact"}"#.utf8))
+        try expect(unclassified.epistemicKind == nil && fact.epistemicKind == .fact, "J52 absent and explicit event kinds")
+        var prediction = MemoryRecord(title: "未确认预测", body: "预计下月量产，仍待确认", category: .knowledge, updated: now)
+        let local = MemoryOverviewView.resolvedKeyEvents(now: now, history: DreamHistory(), records: [prediction], preview: false)
+        try expect(local.count == 1 && local[0].epistemicKind == nil, "J52 unlabeled local fallback")
+        prediction.epistemicKind = .inference
+        let explicit = MemoryOverviewView.resolvedKeyEvents(now: now, history: DreamHistory(), records: [prediction], preview: false)
+        try expect(explicit.first?.epistemicKind == .inference, "J52 retain an explicit user label")
+        print("PASS J45 project profile changes, J52 optional event kinds, J62 transactional project links")
     }
 
     // MARK: - Gate A: Exposure Verification & Epistemic Integrity

@@ -321,6 +321,19 @@ private enum OverviewSubpage: Equatable {
     case allRecent
 }
 
+struct DemoMemoryPage: View {
+    @EnvironmentObject private var app: JarvisStore
+
+    var body: some View {
+        MemoryPage(topic: nil, sample: .constant(false))
+            .overlay(alignment: .bottom) {
+                if let text = app.notify {
+                    Text(text).padding(12).background(.regularMaterial, in: Capsule()).allowsHitTesting(false)
+                }
+            }
+    }
+}
+
 private struct MemoryPage: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
@@ -350,6 +363,7 @@ private struct MemoryPage: View {
     @State private var compactHeader = false
     @State private var overviewSubpage: OverviewSubpage?
     @State private var showArchiveSheet = false
+    @State private var showDemo = false
     @State private var selected: MemoryRecord?
     @State private var selectedProject: MemoryRecord?
     @State private var jump: TaskDestination?
@@ -478,6 +492,8 @@ private struct MemoryPage: View {
                 .zIndex(50)
             }
         }
+        .environmentObject(app.memoryRuntime)
+        .sheet(isPresented: $showDemo) { DemoLibrarySheet() }
         .onExitCommand {
             if selectedProject != nil { closeProjectDrawer() }
         }
@@ -619,7 +635,8 @@ private struct MemoryPage: View {
                 if let target = jump {
                     jump = nil
                     app.taskDestination = target
-                    app.navigate(.topic(.tasks))
+                    if app.isDemo { app.filterLibrary(.tasks) }
+                    else { app.navigate(.topic(.tasks)) }
                 } else {
                     highlighted = nil
                 }
@@ -657,6 +674,8 @@ private struct MemoryPage: View {
                 }
                 .buttonStyle(QuietPill(compact: true))
                 .fixedSize()
+            } else if !app.isDemo && !materials && category == nil {
+                demoButton
             }
 
             Spacer(minLength: 4)
@@ -712,7 +731,10 @@ private struct MemoryPage: View {
                         }
                     }
                     Toggle(app.t("仅私密", "Private only"), isOn: $showPrivate)
-                    Toggle(app.t("查看示例", "Sample library"), isOn: $preview)
+                    if !app.isDemo {
+                        if category != nil { demoButton }
+                        Toggle(app.t("查看示例", "Sample library"), isOn: $preview)
+                    }
                     if hasLife || store.records.contains(where: { $0.category == .life }) {
                         Divider()
                         Toggle(app.t("显示生活记忆", "Show Life tab"), isOn: $showLifeTab)
@@ -961,6 +983,15 @@ private struct MemoryPage: View {
 
     // MARK: - Topic Boards (Tasks / Knowledge / Life) & Toolbars
 
+    private var demoButton: some View {
+        Button { showDemo = true } label: {
+            Label(app.t("体验测试库", "Try demo"), systemImage: "testtube.2")
+        }
+        .buttonStyle(QuietPill(compact: true)).fixedSize()
+        .accessibilityIdentifier("memory.demo")
+        .help(app.t("在独立的临时库里体验虚构数据，退出时清空。", "Explore fictional data in a temporary library cleared on exit."))
+    }
+
     private func topicSubToolbar(results: [MemoryRecord]) -> some View {
         HStack(spacing: 10) {
             if let board, !results.isEmpty || stateFilter != nil || board == .knowledge {
@@ -1182,8 +1213,7 @@ private struct MemoryPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 9)
             HStack(spacing: 12) {
-                Button(app.t("查看示例", "Explore sample")) { preview = true }
-                    .buttonStyle(QuietPill())
+                if !app.isDemo { demoButton }
                 Button {
                     newMemory()
                 } label: {

@@ -86,6 +86,7 @@ if ! grep -Fq '/AVKit.framework/' <<< "$linked"; then
   exit 1
 fi
 test -d "$app/Contents/Resources/Guides"
+diff -qr Resources/DemoLibrary "$app/Contents/Resources/DemoLibrary"
 if [[ "${CONFIGURATION:-Debug}" = Release ]]; then
   /usr/bin/python3 ../connectors/tools/check_distribution.py "$app"
   /usr/bin/python3 ../connectors/tools/check_runtime_dependencies.py "$app"

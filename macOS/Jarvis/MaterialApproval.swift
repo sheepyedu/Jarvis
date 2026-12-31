@@ -5,14 +5,16 @@ import Foundation
 @MainActor final class MaterialApproval: Identifiable {
     let id = UUID()
     let files: [MaterialRecord]
+    let skipped: [MaterialRecord]
     let repairs: Set<String>
     let version: Int
     let account: String
     let provider: String
     private var used = false
 
-    init(_ files: [MaterialRecord], history: DreamHistory, app: JarvisStore) {
+    init(_ files: [MaterialRecord], history: DreamHistory, app: JarvisStore, skipped: [MaterialRecord] = []) {
         self.files = files
+        self.skipped = skipped
         version = history.mutationVersion ?? 0
         account = DreamCompletion.generationForScope
         provider = app.account?.plan ?? "Codex"

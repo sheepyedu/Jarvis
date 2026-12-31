@@ -722,7 +722,7 @@ final class MemoryStore: ObservableObject {
                 : (english ? "Unclassified" : "未分类项目"))
     }
 
-    private static func textSnippet(_ raw: String, limit: Int = 80) -> String? {
+    nonisolated private static func textSnippet(_ raw: String, limit: Int = 80) -> String? {
         let singleLine = raw
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .split(whereSeparator: \.isNewline)
@@ -732,6 +732,37 @@ final class MemoryStore: ObservableObject {
         guard !singleLine.isEmpty else { return nil }
         if singleLine.count <= limit { return singleLine }
         return String(singleLine.prefix(limit)) + "…"
+    }
+
+    /// Keep the first difference in view even when two long descriptions start alike.
+    private static func profileChanges(from old: ProjectMemoryProfile?, to new: ProjectMemoryProfile?)
+        -> [(field: String, before: String, after: String)]
+    {
+        guard old != new else { return [] }
+        func questions(_ profile: ProjectMemoryProfile?) -> String? {
+            profile?.keyQuestions?.map { item in
+                [item.question, item.suggestedAction, item.source, item.linkedTodoID?.uuidString]
+                    .compactMap { $0 }.joined(separator: " · ")
+            }.joined(separator: " / ")
+        }
+        let fields = [
+            ("记忆综述", old?.summary, new?.summary),
+            ("项目背景", old?.background, new?.background),
+            ("产品技术", old?.productTech, new?.productTech),
+            ("市场竞争", old?.marketCompetition, new?.marketCompetition),
+            ("关注问题", questions(old), questions(new)),
+        ]
+        return fields.compactMap { name, left, right in
+            let before = left?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let after = right?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard before != after else { return nil }
+            let offset = max(0, before.commonPrefix(with: after).count - 18)
+            func value(_ text: String) -> String {
+                let snippet = textSnippet(String(text.dropFirst(offset)), limit: 100) ?? "未设置"
+                return (offset > 0 ? "…" : "") + snippet
+            }
+            return (name, value(before), value(after))
+        }
     }
 
     private func recordUserEditTracking(
@@ -764,7 +795,8 @@ final class MemoryStore: ObservableObject {
         let bodyTextChanged = old.body != trimmedBody
         let fieldsChanged = old.fields != item.fields
         let bodyChanged = bodyTextChanged || fieldsChanged
-        let profileChanged = old.projectProfile != item.projectProfile
+        let profileChanges = Self.profileChanges(from: old.projectProfile, to: item.projectProfile)
+        let profileChanged = !profileChanges.isEmpty
         let stateChanged = old.state != item.state
         let stageChanged = old.investmentStage != item.investmentStage
         let categoryChanged = old.resolvedProjectCategoryID != item.resolvedProjectCategoryID
@@ -807,7 +839,8 @@ final class MemoryStore: ObservableObject {
 
         var parts: [String] = []
         if titleChanged { parts.append("标题") }
-        if bodyChanged || profileChanged { parts.append("内容") }
+        if bodyChanged { parts.append("内容") }
+        parts += profileChanges.map(\.field)
         if stateChanged { parts.append("状态") }
         if stageChanged { parts.append("投资阶段") }
         if categoryChanged { parts.append("分类") }
@@ -853,15 +886,20 @@ final class MemoryStore: ObservableObject {
         } else {
             entryKind = .updated
             actionKind = .contentEdited
-            if titleChanged {
+            if profileChanged {
+                var changes = profileChanges
+                if titleChanged { changes.append(("标题", Self.textSnippet(old.title) ?? "未设置", Self.textSnippet(trimmedTitle) ?? "未设置")) }
+                if bodyTextChanged {
+                    changes.append(("正文", Self.textSnippet(old.body) ?? "未设置", Self.textSnippet(trimmedBody) ?? "未设置"))
+                }
+                before = changes.map { $0.field + " · " + $0.before }.joined(separator: " / ")
+                after = changes.map { $0.field + " · " + $0.after }.joined(separator: " / ")
+            } else if titleChanged {
                 before = old.title
                 after = trimmedTitle
             } else if old.body != trimmedBody {
                 before = Self.textSnippet(old.body)
                 after = Self.textSnippet(trimmedBody)
-            } else if profileChanged {
-                before = Self.textSnippet(old.projectProfile?.summary ?? "")
-                after = Self.textSnippet(item.projectProfile?.summary ?? "")
             }
         }
 
@@ -1324,11 +1362,13 @@ final class MemoryStore: ObservableObject {
             merged.title = change.title
             merged.category = change.category ?? merged.category
             merged.at = max(merged.at, change.at)
-            if merged.beforeSummary == nil {
-                merged.beforeSummary = change.beforeSummary
-            }
-            if let after = change.afterSummary {
-                merged.afterSummary = after
+            // Consecutive edits can describe different fields of the same record.
+            if merged.actionKind == .contentEdited, change.beforeSummary != nil || change.afterSummary != nil {
+                if merged.afterSummary != change.beforeSummary { merged.beforeSummary = change.beforeSummary }
+                merged.afterSummary = change.afterSummary
+            } else {
+                if merged.beforeSummary == nil { merged.beforeSummary = change.beforeSummary }
+                if let after = change.afterSummary { merged.afterSummary = after }
             }
             if let ref = change.sourceRef {
                 merged.sourceRef = ref

@@ -525,8 +525,25 @@ import SQLite3
                    "model failure is visible without consuming the document")
         simulateFailure = false
         clock = day.addingTimeInterval(14 * 3600)
-        try await study(current)
+        let blankURL = root.appendingPathComponent("blank.txt")
+        try Data("  \n\t  ".utf8).write(to: blankURL)
+        let blank = try await store.upload(blankURL).record
+        do {
+            _ = try await app.materials.prepareApproval([blank, original, current], app: app)
+            throw Failure(check: "J05 stale selection must not be silently filtered")
+        } catch MaterialStore.Failure.changedDuringRead {}
+        let empty = try await app.materials.prepareApproval([blank], app: app)
+        try expect(empty == nil && app.materials.notice.contains("blank.txt") && calls == 0,
+                   "J05 all blank files stay local, without a consent sheet")
+        guard let approval = try await app.materials.prepareApproval([blank, current], app: app) else {
+            throw Failure(check: "J05 mixed batch rejected")
+        }
+        try expect(approval.files == [current] && approval.skipped == [blank], "J05 exact filtered consent")
+        try await runtime.study(approval, app: app, library: library)
         let saved = try DreamHistory.read(app.home)
+        try expect(saved.seen[MaterialDream.reference(blank)] == nil && calls == 1,
+                   "J05 only the readable version reached the model")
+        print("PASS J05 blank and mixed preflight, exact one-time analysis")
         try expect(MaterialProcessing.status(current, runtime: runtime) == .done && runtime.failedMaterials[ref] == nil,
                    "processed version clears transient failure")
         let cards = MemoryStore(folder: memory).records

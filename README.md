@@ -209,6 +209,12 @@ Because Jarvis is not yet Apple-notarized, macOS asks for a one-time confirmatio
 2. Open Jarvis, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Feishu, Gmail, or Notion).
 3. Start your first **Dreaming** run. Within minutes, browse the organized cards in **Memory** and refine anything directly in conversation.
 
+### Try the bundled demo library
+
+Open **Memory → Overview → Try demo** to edit fictional projects, complete linked tasks, and archive or restore memories. Open a project's sources to read the original text. In **Materials**, check readable text or remove a file to see what happens to its dependent memories. The demo runs offline in a temporary library without connecting to an account or sending files.
+
+**Reset demo** reloads the bundled examples. **Clear and exit** removes the temporary copies and your edits. Your regular library stays separate.
+
 ## Build from source
 
 Choose **Continue as guest** to use the Mac workspace without MemoraX sign-in. Guests and signed-in accounts share local data. See [local testing and signed builds](docs/FINANCE_LOGIN.md).

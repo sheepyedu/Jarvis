@@ -11,11 +11,54 @@ import UniformTypeIdentifiers
     @Published var filter = MaterialFilter()
     @Published private(set) var lastImport = Set<UUID>()
     @Published var notice = ""
-    @Published var failures = [String]()
+    enum Operation {
+        case importing, analyzing, removing, loading
+        func failureTitle(_ en: Bool) -> String {
+            switch self {
+            case .importing: en ? "Import failed" : "导入失败"
+            case .analyzing: en ? "Analysis failed" : "提炼失败"
+            case .removing: en ? "Removal failed" : "撤下失败"
+            case .loading: en ? "Could not load materials" : "资料读取失败"
+            }
+        }
+    }
+    private(set) var failedOperation = Operation.importing
+    @Published private(set) var failures = [String]()
+    @Published private(set) var noText = Set<MaterialRecord>()
     var pending: (account: ConnectorInfo, session: FeishuMaterialSession)?
     var resume: FeishuMaterialSession?
 
     init(root: URL) { store = MaterialStore(root: root) }
+
+    func report(_ operation: Operation, _ messages: [String]) {
+        failedOperation = operation
+        failures = messages
+    }
+
+    static func skipNotice(_ files: [MaterialRecord], english: Bool) -> String {
+        let names = files.prefix(2).map(\.name).joined(separator: english ? ", " : "、") + (files.count > 2 ? "…" : "")
+        return english ? "Skipped \(files.count) with no extractable text · \(names)" : "已跳过 \(files.count) 份空白或无可提炼文本的资料 · \(names)"
+    }
+
+    func prepareApproval(_ files: [MaterialRecord], app: JarvisStore) async throws -> MaterialApproval? {
+        notice = ""
+        failures = []
+        let skipped = try await MaterialDream.noText(in: files, store: store)
+        try Task.checkCancellation()
+        guard store.current(files) else { throw MaterialStore.Failure.changedDuringRead }
+        noText.formUnion(skipped)
+        if !skipped.isEmpty { notice = Self.skipNotice(skipped, english: app.english) }
+        let eligible = files.filter { !noText.contains($0) }
+        guard !eligible.isEmpty else { return nil }
+        // Demo checks stop before accessing the signed-in user's approval scope.
+        if app.isDemo {
+            let count = eligible.count
+            let result = app.t("本机检查完成，\(count) 份可读取。未发送资料。", "Checked locally. \(count) readable. Nothing sent.")
+            notice = [result, notice].filter { !$0.isEmpty }.joined(separator: " ")
+            return nil
+        }
+        return MaterialApproval(eligible, history: try DreamHistory.read(app.home), app: app, skipped: skipped)
+    }
 
     func finishAuthorization(in app: JarvisStore) {
         guard pending != nil else { return }
@@ -24,9 +67,12 @@ import UniformTypeIdentifiers
     }
 
     func reload(english: Bool) async {
-        do { records = try await store.list() }
+        do {
+            records = try await store.list()
+            noText.formIntersection(records)
+        }
         catch is CancellationError { return }
-        catch { failures = [(error as? MaterialStore.Failure)?.message(english: english) ?? error.localizedDescription] }
+        catch { report(.loading, [(error as? MaterialStore.Failure)?.message(english: english) ?? error.localizedDescription]) }
     }
 
     func didRevoke(_ record: MaterialRecord, english: Bool) async {
@@ -69,7 +115,7 @@ import UniformTypeIdentifiers
             }
         }
         lastImport = imported
-        failures = errors
+        report(.importing, errors)
         notice = english ? "\(added) added · \(updated) updated · \(skipped) unchanged"
                          : "新增 \(added) 份 · 覆盖 \(updated) 份 · 跳过 \(skipped) 份"
         await reload(english: english)
@@ -376,9 +422,9 @@ private struct MaterialStateLabel: View {
 }
 
 struct MaterialsView: View {
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
     private func status(_ record: MaterialRecord) -> MaterialProcessing {
-        MaterialProcessing.status(record, runtime: runtime)
+        library.noText.contains(record) ? .preview : MaterialProcessing.status(record, runtime: runtime)
     }
     @ViewBuilder private func memoryProgress(_ rows: [MaterialRecord]) -> some View {
         let latest = library.filter == MaterialFilter() && !library.notice.isEmpty && !library.lastImport.isEmpty
@@ -414,6 +460,7 @@ struct MaterialsView: View {
     @EnvironmentObject private var memories: MemoryStore
     @State private var preview: MaterialRecord?
     @State private var approval: MaterialApproval?
+    @State private var checking: [MaterialRecord]?
     @State private var removal: MaterialRecord?
     @State private var removing = false
     @State private var errorsVisible = false
@@ -438,7 +485,7 @@ struct MaterialsView: View {
             if !library.notice.isEmpty || !library.failures.isEmpty {
                 let hidden = library.records.filter { library.lastImport.contains($0.id) && !library.filter.matches($0) }
                 HStack {
-                    Text(library.notice).foregroundStyle(.secondary)
+                    Text(library.notice).lineLimit(2).foregroundStyle(.secondary)
                     if !library.notice.isEmpty && !hidden.isEmpty {
                         Text(en ? "\(hidden.count) hidden by filters" : "当前筛选未显示 \(hidden.count) 份")
                             .foregroundStyle(.secondary)
@@ -458,7 +505,7 @@ struct MaterialsView: View {
                             errorsVisible = true
                         }.buttonStyle(.link).foregroundStyle(.orange)
                     }
-                    Button { library.notice = ""; library.failures = [] } label: {
+                    Button { library.notice = ""; library.report(.importing, []) } label: {
                         Image(systemName: "xmark").accessibilityLabel(app.t("关闭", "Close"))
                     }.buttonStyle(.plain)
                 }.font(.callout)
@@ -519,10 +566,25 @@ struct MaterialsView: View {
         .task {
             if let session = library.resume { library.resume = nil; importing = session }
         }
-        .disabled(removing)
+        .task(id: checking) {
+            guard let checking else { return }
+            defer { self.checking = nil }
+            do {
+                approval = try await library.prepareApproval(checking, app: app)
+            } catch is CancellationError {
+                return
+            } catch {
+                library.report(.analyzing, [app.t("无法读取所选资料，请检查文件是否完好或已变更，重新选择后再试。",
+                                                   "Could not read the selection. Check for damaged or changed files and select again.")])
+            }
+        }
+        .disabled(removing || checking != nil)
         .overlay {
             if removing {
                 ProgressView(app.t("正在撤下资料…", "Removing material…"))
+                    .padding(18).background(.regularMaterial, in: .rect(cornerRadius: 12))
+            } else if checking != nil {
+                ProgressView(app.t("正在本机检查资料…", "Checking files locally…"))
                     .padding(18).background(.regularMaterial, in: .rect(cornerRadius: 12))
             }
         }
@@ -532,7 +594,7 @@ struct MaterialsView: View {
                 Task {
                     defer { removing = false }
                     do { _ = try await runtime.revoke(record, app: app, library: memories) }
-                    catch { library.failures = [app.t("撤下尚未完成。请检查磁盘空间并重启以恢复。", "Removal incomplete. Check disk space and restart to recover.")] }
+                    catch { library.report(.removing, [app.t("撤下尚未完成。请检查磁盘空间并重启以恢复。", "Removal incomplete. Check disk space and restart to recover.")]) }
                 }
             }.environmentObject(app)
         }
@@ -545,8 +607,8 @@ struct MaterialsView: View {
                     } catch is CancellationError {
                         library.notice = app.t("本轮已取消，请重新确认。", "Pass canceled. Confirm again to retry.")
                     } catch {
-                        library.failures = [app.t("整理未完成。请检查资料是否可读、模型登录和完整访问权限，稍后重新确认。",
-                                                  "Analysis incomplete. Check the file, sign-in and Full Access before confirming again.")]
+                        library.report(.analyzing, [app.t("整理未完成。请检查资料是否可读、模型登录和完整访问权限，稍后重新确认。",
+                                                  "Analysis incomplete. Check the file, sign-in and Full Access before confirming again.")])
                     }
                 }
             }.environmentObject(app)
@@ -559,7 +621,7 @@ struct MaterialsView: View {
         }
         .sheet(isPresented: $errorsVisible) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(app.t("导入失败", "Import failed")).font(.title2)
+                Text(library.failedOperation.failureTitle(en)).font(.title2)
                 ScrollView { Text(verbatim: library.failures.joined(separator: "\n")).textSelection(.enabled) }
                 Button(app.t("关闭", "Close")) { errorsVisible = false }.keyboardShortcut(.cancelAction)
             }.padding(24).sheetBounds(width: 520, height: 300)
@@ -571,7 +633,7 @@ struct MaterialsView: View {
                 if let item = ConnectorHub.shared.items.first(where: { $0.id == id && $0.provider == "feishu" }) {
                     library.pending = (item, session)
                 } else {
-                    library.failures = [app.t("飞书账号已变化，请重新选择。", "Feishu accounts changed. Select again.")]
+                    library.report(.importing, [app.t("飞书账号已变化，请重新选择。", "Feishu accounts changed. Select again.")])
                 }
                 importing = nil
             }, save: { payload in try await library.save(payload, english: en) }).environmentObject(app)
@@ -603,34 +665,38 @@ struct MaterialsView: View {
         return HStack(spacing: 10) {
             Button { request(eligible) } label: {
                 let label = eligible.count == 1 ? "Review 1 file…" : "Review \(eligible.count) files…"
-                Label(en ? label : "确认整理 \(eligible.count) 份…", systemImage: "sparkles")
+                Label(app.isDemo ? app.t("检查可读正文", "Check readable text") : (en ? label : "确认整理 \(eligible.count) 份…"),
+                      systemImage: app.isDemo ? "doc.text.magnifyingglass" : "sparkles")
                     .monospacedDigit()
             }
             .buttonStyle(MemoryActionStyle())
             .disabled(runtime.running != nil || eligible.isEmpty)
             .accessibilityIdentifier("materials.analyze")
-            .help(app.t("先核对当前列表中可提炼的版本，确认后才发送。", "Review eligible versions in this list before sending."))
-            Menu {
-                Button(app.t("飞书文档", "Feishu documents")) { start("document") }
-                Button(app.t("飞书会议纪要", "Feishu meeting notes")) { start("meeting") }
-            } label: {
-                HStack(spacing: 6) {
-                    ConnectorLogo(id: "feishu", size: 18)
-                    Text(app.t("飞书导入", "Import from Feishu"))
-                    Image(systemName: "chevron.down").font(.caption)
-                }
-            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .accessibilityIdentifier("materials.feishu")
-            Button(action: chooseFiles) {
-                Label(app.t("本地上传", "Upload files"), systemImage: "square.and.arrow.up")
-            }.buttonStyle(MemoryActionStyle(kind: .primary)).accessibilityIdentifier("materials.upload")
+            .help(app.isDemo ? app.t("测试库仅在本机检查，不会发送资料。", "This demo checks text offline.")
+                  : app.t("先核对当前列表中可提炼的版本，确认后才发送。", "Review eligible versions in this list before sending."))
+            if !app.isDemo {
+                Menu {
+                    Button(app.t("飞书文档", "Feishu documents")) { start("document") }
+                    Button(app.t("飞书会议纪要", "Feishu meeting notes")) { start("meeting") }
+                } label: {
+                    HStack(spacing: 6) {
+                        ConnectorLogo(id: "feishu", size: 18)
+                        Text(app.t("飞书导入", "Import from Feishu"))
+                        Image(systemName: "chevron.down").font(.caption)
+                    }
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .accessibilityIdentifier("materials.feishu")
+                Button(action: chooseFiles) {
+                    Label(app.t("本地上传", "Upload files"), systemImage: "square.and.arrow.up")
+                }.buttonStyle(MemoryActionStyle(kind: .primary)).accessibilityIdentifier("materials.upload")
+            }
         }
         .fixedSize(horizontal: true, vertical: false)
     }
 
     @ViewBuilder private func actions(_ record: MaterialRecord) -> some View {
         if status(record) != .preview {
-            Button(app.t("确认提炼或重整…", "Analyze or recheck…")) { request([record]) }
+            Button(app.isDemo ? app.t("检查可读正文", "Check readable text") : app.t("确认提炼或重整…", "Analyze or recheck…")) { request([record]) }
                 .disabled(runtime.running != nil).accessibilityIdentifier("materials.study")
         }
         Button(app.t("撤下资料…", "Remove material…"), role: .destructive) { removal = record }
@@ -638,15 +704,13 @@ struct MaterialsView: View {
     }
 
     private func request(_ files: [MaterialRecord]) {
-        guard !files.isEmpty, let snapshot = try? DreamHistory.read(app.home) else { return }
-        library.notice = ""
-        library.failures = []
-        approval = MaterialApproval(files, history: snapshot, app: app)
+        guard !files.isEmpty, checking == nil else { return }
+        checking = files
     }
 
     private func start(_ kind: String) {
         library.notice = ""
-        library.failures = []
+        library.report(.importing, [])
         importing = FeishuMaterialSession(kind: kind)
     }
 

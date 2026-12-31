@@ -76,7 +76,7 @@ struct MemoryStatsCard: View {
 struct MemoryFullStatsView: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
     @Environment(\.colorScheme) private var scheme
 
     let records: [MemoryRecord]

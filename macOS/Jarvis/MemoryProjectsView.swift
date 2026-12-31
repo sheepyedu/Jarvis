@@ -6,7 +6,7 @@ struct MemoryProjectsView: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
     @Environment(\.colorScheme) private var scheme
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
 
     let items: [MemoryRecord]
     let allLibrary: [MemoryRecord]

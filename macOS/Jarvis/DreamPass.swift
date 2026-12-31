@@ -744,6 +744,7 @@ extension DreamPass {
                     var rows = store.allRecords
                     var snapshot = desk.desk
                     if TaskSync.reconcile(&rows, &snapshot, at: end) {
+                        copy.linkNewTodoMirrors(in: &rows, desk: snapshot, draft: draft, receipt: &receipt)
                         guard rows == store.allRecords || store.commitConsolidation(rows) else {
                             throw MemoryTools.Issue.unavailable
                         }
@@ -890,6 +891,53 @@ extension DreamPass {
         }
         if draft.entry.trace.task != nil { try? ticket.clearPending() }
         return output
+    }
+
+    /// todo_create has no memory ID when the ordinary relations pass runs. Resolve
+    /// its project here, in the same transaction, without rewriting existing tasks.
+    private func linkNewTodoMirrors(in rows: inout [MemoryRecord], desk: PersonalDesk, draft: Draft,
+                                    receipt: inout DreamEntry) {
+        guard let added = receipt.newTodoIDs, !added.isEmpty else { return }
+        let mirrors = Set((desk.taskPairs ?? []).filter { $0.createdTask == true && added.contains($0.todo) }.map(\.task))
+        guard !mirrors.isEmpty else { return }
+        let inserted = Set(receipt.inserted)
+        let touched = inserted.union(receipt.updated)
+        let originals = Dictionary(uniqueKeysWithValues: records.values.map { ($0.id, $0) })
+        let projects = rows.filter { row in
+            guard row.category == .projects && !row.isFrozen && !row.isPrivate else { return false }
+            if inserted.contains(row.id.uuidString) { return true }
+            guard let original = originals[row.id], !original.isPrivate, !original.isFrozen else { return false }
+            return original == row || touched.contains(row.id.uuidString)
+        }
+        let relations = draft.response["relations"] as? [[String]] ?? []
+        let byName = Dictionary(grouping: rows, by: \.title)
+        for i in rows.indices where mirrors.contains(rows[i].id) {
+            let title = rows[i].title
+            guard byName[title]?.count == 1 else { continue }
+            let named = Set(relations.filter { $0.count == 2 && $0.contains(title) }.flatMap { $0 }).subtracting([title])
+            let matches: [MemoryRecord]
+            if named.isEmpty {
+                // Only infer an omitted link for a single, unambiguous full project
+                // name touched in this pass. Never use a generic task description.
+                matches = projects.filter {
+                    let name = $0.title
+                    guard name.count >= 2, title.contains(name) else { return false }
+                    let pattern = "(?<![a-zA-Z0-9])" + NSRegularExpression.escapedPattern(for: name) + "(?![a-zA-Z0-9])"
+                    return title.range(of: pattern, options: .regularExpression) != nil
+                }
+                guard matches.count == 1, let project = matches.first, project.state < 3,
+                      touched.contains(project.id.uuidString), byName[project.title]?.count == 1 else { continue }
+            } else {
+                matches = projects.filter { named.contains($0.title) && byName[$0.title]?.count == 1 }
+            }
+            for project in matches {
+                rows[i].links.append(project.id)
+                rows[i].appendChange(MemoryChangeEntry(at: end, kind: .linked, actor: .dreaming,
+                    summary: app.t("新增关联项目", "Linked project"), after: project.title, source: "Dreaming"))
+                receipt.linked += 1
+            }
+        }
+        _ = TaskSync.clearObsoleteSuggestions(&rows)
     }
 
     func commit(_ draft: Draft, history: inout DreamHistory) throws -> DreamEntry {
@@ -1661,7 +1709,7 @@ private extension DreamPass {
                 let rawProjectTitle = (rawEv["projectTitle"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let matchedProject = resolveProject(title: rawProjectTitle)
                     ?? projects.first { title.localizedCaseInsensitiveContains($0.title) || detail.localizedCaseInsensitiveContains($0.title) }
-                let kind = (rawEv["epistemicKind"] as? String).flatMap(MemoryEpistemicKind.parse) ?? .fact
+                let kind = (rawEv["epistemicKind"] as? String).flatMap(MemoryEpistemicKind.parse)
                 let recordID = (rawEv["recordID"] as? String).flatMap(UUID.init(uuidString:)) ?? matchedProject?.id
                 events.append(DailyKeyEvent(
                     at: eventDate, title: String(title.prefix(180)), detail: String(detail.prefix(600)),
@@ -1678,7 +1726,7 @@ private extension DreamPass {
                     return DailyKeyEvent(
                         at: moment.at, title: moment.title, detail: moment.detail,
                         projectTitle: matched?.title, projectID: matched?.id,
-                        epistemicKind: .fact, refs: moment.refs, sources: moment.sources, recordID: matched?.id)
+                        refs: moment.refs, sources: moment.sources, recordID: matched?.id)
                 }
             }
             let digest = DailyMemoryDigest(
@@ -1708,7 +1756,7 @@ private extension DreamPass {
                         return DailyKeyEvent(
                             at: moment.at, title: moment.title, detail: moment.detail,
                             projectTitle: matched?.title, projectID: matched?.id,
-                            epistemicKind: .fact, refs: moment.refs, sources: moment.sources, recordID: matched?.id)
+                            refs: moment.refs, sources: moment.sources, recordID: matched?.id)
                     }
                     let seenTitles = Set(events.map(\.title))
                     for prior in existing?.keyEvents ?? [] where !seenTitles.contains(prior.title) && events.count < 12 {

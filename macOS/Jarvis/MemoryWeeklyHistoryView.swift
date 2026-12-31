@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// Drill-down view for `总览 > 周报历史` (weekly memory digests with Markdown export).
 struct MemoryWeeklyHistoryView: View {
     @EnvironmentObject private var app: JarvisStore
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
     @Environment(\.colorScheme) private var scheme
 
     let records: [MemoryRecord]

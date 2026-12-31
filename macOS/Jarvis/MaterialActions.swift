@@ -56,10 +56,14 @@ struct MaterialApprovalSheet: View {
 
     var body: some View {
         MaterialDecision(title: app.t("确认发送并整理", "Confirm analysis"), removing: false,
-                         fileCount: request.files.count, confirm: confirm) {
+                         fileCount: request.files.count + (request.skipped.isEmpty ? 0 : 1), confirm: confirm) {
             Text(app.t("仅本轮将下列版本的标题、正文和相关记忆发送给当前模型。读过的版本可在首页完整访问模式下回查。取消后不会自动发送。",
                        "This pass sends the listed titles, text and related memories to the current model. Home with Full Access can look up versions read in this pass. Cancel to keep them local."))
                 .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+            if !request.skipped.isEmpty {
+                Text(MaterialLibrary.skipNotice(request.skipped, english: app.english))
+                    .foregroundStyle(.secondary).lineLimit(2)
+            }
             HStack {
                 Label(request.provider == "Codex" ? "Codex" : "Codex · " + request.provider,
                       systemImage: "person.crop.circle").lineLimit(1)

@@ -8,7 +8,7 @@ import SwiftUI
 struct MemoryOverviewView: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -38,7 +38,7 @@ struct MemoryOverviewView: View {
                 if wideLayout {
                     HStack(alignment: .top, spacing: 24) {
                         VStack(alignment: .leading, spacing: 20) {
-                            if !preview {
+                            if !preview && !app.isDemo {
                                 MemoryChat()
                             }
                             keyEventsSection(now: now)
@@ -70,7 +70,7 @@ struct MemoryOverviewView: View {
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 18) {
-                        if !preview {
+                        if !preview && !app.isDemo {
                             MemoryChat()
                         }
                         keyEventsSection(now: now)
@@ -237,7 +237,19 @@ struct MemoryOverviewView: View {
         .buttonStyle(.plain)
     }
 
-    private func organizeActionCluster(now: Date, compact: Bool) -> some View {
+    @ViewBuilder private func organizeActionCluster(now: Date, compact: Bool) -> some View {
+        if app.isDemo {
+            Button(app.t("在本机整理", "Organize locally")) {
+                runtime.triggerImmediateOrganize(app: app, memories: store)
+            }
+            .buttonStyle(MemoryActionStyle(kind: .primary))
+            .disabled(store.localWork.isEmpty)
+        } else {
+            organizeControls(now: now, compact: compact)
+        }
+    }
+
+    private func organizeControls(now: Date, compact: Bool) -> some View {
         let isRunning = runtime.running != nil
         let nextText = runtime.nextAutoOrganizeText(english: app.english, now: now)
 
@@ -490,7 +502,7 @@ struct MemoryOverviewView: View {
     // MARK: - 2. Key Events Section (`关键事件`)
 
     private func keyEventsSection(now: Date) -> some View {
-        let events = resolvedKeyEvents(now: now)
+        let events = Self.resolvedKeyEvents(now: now, history: runtime.history, records: records, preview: preview)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(app.t("关键事件", "Key Events"))
@@ -546,7 +558,6 @@ struct MemoryOverviewView: View {
             ?? event.projectTitle.flatMap { name in records.first(where: { $0.category == .projects && $0.title == name }) }
         let linkedRecord = event.recordID.flatMap { id in records.first(where: { $0.id == id }) }
         let isPending = !preview && (event.recordID.map { store.isPendingDream($0) } ?? false)
-        let epistemic = event.epistemicKind
 
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
@@ -584,10 +595,12 @@ struct MemoryOverviewView: View {
                         }
                     }
 
-                    Text("·").foregroundStyle(.tertiary)
-                    Text(epistemic.label(app.english))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(epistemicColor(epistemic))
+                    if let epistemic = event.epistemicKind {
+                        Text("·").foregroundStyle(.tertiary)
+                        Text(epistemic.label(app.english))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(epistemicColor(epistemic))
+                    }
 
                     if isPending {
                         pendingInlineTag
@@ -902,7 +915,8 @@ struct MemoryOverviewView: View {
                 if let record = item.record {
                     onOpenRecord(record)
                 } else {
-                    app.navigate(.todos)
+                    if app.isDemo { onJumpToTodos() }
+                    else { app.navigate(.todos) }
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
@@ -1083,9 +1097,9 @@ struct MemoryOverviewView: View {
         return attributed
     }
 
-    private func resolvedKeyEvents(now: Date) -> [OverviewKeyEvent] {
+    static func resolvedKeyEvents(now: Date, history: DreamHistory, records: [MemoryRecord], preview: Bool) -> [OverviewKeyEvent] {
         let todayStamp = DreamHistory.stamp(now)
-        if let digestEvents = runtime.history.dailyDigests?[todayStamp]?.keyEvents, !digestEvents.isEmpty {
+        if let digestEvents = history.dailyDigests?[todayStamp]?.keyEvents, !digestEvents.isEmpty {
             return digestEvents.prefix(6).map { ev in
                 OverviewKeyEvent(
                     id: ev.id,
@@ -1100,7 +1114,7 @@ struct MemoryOverviewView: View {
             }
         }
 
-        let summary = DreamDaySummary(history: runtime.history, day: now)
+        let summary = DreamDaySummary(history: history, day: now)
         let topicIndex = TopicIndex(records)
         var recordByRef: [String: MemoryRecord] = [:]
         for row in records {
@@ -1131,7 +1145,7 @@ struct MemoryOverviewView: View {
                     detail: moment.detail,
                     projectTitle: linkedProject?.title,
                     projectID: linkedProject?.id,
-                    epistemicKind: matchedRecord?.resolvedEpistemicKind ?? .fact,
+                    epistemicKind: matchedRecord?.resolvedEpistemicKind,
                     recordID: matchedRecord?.id
                 )
             )
@@ -1167,7 +1181,7 @@ struct MemoryOverviewView: View {
                     detail: row.previewText,
                     projectTitle: linkedProject?.title,
                     projectID: linkedProject?.id,
-                    epistemicKind: row.resolvedEpistemicKind ?? .fact,
+                    epistemicKind: row.resolvedEpistemicKind,
                     recordID: row.id
                 )
             )
@@ -1348,14 +1362,14 @@ struct MemoryOverviewView: View {
     }
 }
 
-private struct OverviewKeyEvent: Identifiable {
+struct OverviewKeyEvent: Identifiable {
     let id: String
     let at: Date
     let title: String
     let detail: String
     let projectTitle: String?
     let projectID: UUID?
-    let epistemicKind: MemoryEpistemicKind
+    let epistemicKind: MemoryEpistemicKind?
     let recordID: UUID?
 }
 
@@ -1374,7 +1388,7 @@ private struct PriorityTodoItem: Identifiable {
 
 private struct OrganizeSettingsSheet: View {
     @EnvironmentObject private var app: JarvisStore
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @EnvironmentObject private var runtime: DreamRuntime
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 

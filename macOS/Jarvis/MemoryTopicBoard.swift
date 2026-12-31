@@ -211,7 +211,7 @@ struct TopicChatButton: View {
 
     var body: some View {
         let blockedPrivate = row.isPrivate && app.effectiveHomeAccess != .full
-        let disabled = preview || blockedPrivate
+        let disabled = preview || blockedPrivate || app.isDemo
         let label =
             row.category == .projects
             ? app.t("带此项目与 Jarvis 对话", "Discuss this project with Jarvis")

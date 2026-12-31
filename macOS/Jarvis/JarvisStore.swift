@@ -230,6 +230,10 @@ struct PersonalDesk: Codable, Equatable {
 
 @MainActor final class JarvisStore: ObservableObject {
     let tour: TourFlow
+    // The interactive sample has its own history and no connector or chat session.
+    var demoRuntime: DreamRuntime?
+    var isDemo: Bool { demoRuntime != nil }
+    var memoryRuntime: DreamRuntime { demoRuntime ?? .shared }
     // Navigation is read by a handful of views. Keep the will-change events
     // needed by voice, without invalidating every transcript cell, project and
     // person via the store-wide ObservableObject publisher on each click.
@@ -438,6 +442,7 @@ struct PersonalDesk: Codable, Equatable {
     @Published private var localAccount: WorkAccount?
     var account: WorkAccount? {
         get {
+            if isDemo { return WorkAccount(signedIn: false) }
             if ConnectorAI.enabled {
                 return WorkAccount(signedIn: WorkBridge.resolve("codex") != nil, plan: "Responses API")
             }
