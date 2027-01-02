@@ -3,6 +3,51 @@ import SwiftUI
 import SQLite3
 
 @main struct ConnectorChecks {
+    @MainActor static func codexReceipts(under root: URL, defaults: UserDefaults) async throws {
+        var error: ConnectorReadFailure?
+        precondition(!ConnectorRuntime.installed)
+        precondition(!ConnectorAction.refresh(["codex", "sync"]).run(project: root, diagnose: "codex") { error = $0 })
+        precondition(error == .missingRuntime && error?.settingsURL == nil)
+        let dir = root.appendingPathComponent("codex")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var db: OpaquePointer?
+        precondition(sqlite3_open(dir.appendingPathComponent("refs.sqlite3").path, &db) == SQLITE_OK)
+        defer { sqlite3_close(db) }
+        func seed(_ sql: String) { precondition(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK) }
+        seed("""
+            CREATE TABLE runs(host TEXT PRIMARY KEY, at TEXT);
+            CREATE TABLE threads(host TEXT, id TEXT, history TEXT, subagent INTEGER, cwd TEXT);
+            INSERT INTO runs VALUES ('some-server','2026-12-27T12:00:00+00:00');
+            INSERT INTO threads VALUES ('some-server','remote','file',0,'A');
+            """)
+        let hub = ConnectorHub(defaults: defaults, root: root)
+        func info() -> ConnectorInfo { hub.items.first { $0.id == "codex" }! }
+        await hub.refreshAndWait()
+        precondition(info().appears(in: .available) && !info().appears(in: .connected))
+        seed("INSERT INTO runs VALUES ('local','2026-12-26T12:00:00+00:00')")
+        await hub.refreshAndWait()
+        precondition(info().codexIndex?.threads == 0 && info().codexSummary(false)!.contains("没有会话"))
+        seed("""
+            INSERT INTO threads VALUES ('local','1','file',0,'A'),('local','2',NULL,0,'A'),
+                                        ('local','3','file',1,'A'),('local','4','file',0,NULL);
+            """)
+        try Data(#"{"ok":false,"started":1700000000000000000}"#.utf8).write(to: dir.appendingPathComponent("background.json"))
+        hub.refresh()
+        await hub.refreshAndWait()
+        precondition(info().appears(in: .connected) && info().appears(in: .active) && !info().issue)
+        precondition(info().codexIndex?.threads == 4 && info().codexIndex?.history == 1)
+        hub.setSelected("codex", false)
+        await hub.refreshAndWait()
+        precondition(info().appears(in: .connected) && !info().appears(in: .active))
+        hub.setSelected("codex", true)
+        for error in ["no_source", "empty_source", "source_unavailable", "PermissionError", "OperationalError"] {
+            let failure = ConnectorReadFailure.receipt(Data("{\"error\":\"\(error)\"}".utf8), for: "codex")
+            precondition(failure == (error == "no_source" ? .codexMissing : .codexUnavailable))
+            precondition(failure?.settingsURL == nil)
+        }
+        print("PASS D07 D10 local receipt, empty and partial text index, connection tabs, no settings redirect")
+    }
+
     @MainActor static func main() async throws {
         let suite = "local.jarvis.groups." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
@@ -64,6 +109,7 @@ import SQLite3
         precondition(!slot.readable(isolated))
         try Data().write(to: primary.appendingPathComponent("cli-disconnected"))
         precondition(!ConnectorBridge.inspect(root: isolated).contains { $0.provider == "feishu" && $0.connected })
+        try await codexReceipts(under: isolated, defaults: defaults)
         let hub = ConnectorHub(defaults: defaults, root: root)
         func finish(_ model: ConnectorHub) async throws {
             for _ in 0..<250 {

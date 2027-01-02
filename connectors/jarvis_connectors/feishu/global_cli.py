@@ -30,11 +30,27 @@ def binding(home):
     raise Problem("account_changed")
 
 
+def managed_directory():
+    # Separate from feishu/lark-cli, which selects the legacy credential flow.
+    return Path.home() / "Library/Application Support/Jarvis/feishu-tools"
+
+
+def private_directory(directory):
+    meta = directory.lstat()
+    return (
+        stat.S_ISDIR(meta.st_mode)
+        and meta.st_uid == os.getuid()
+        and not meta.st_mode & 0o077
+        and not directory.parent.is_symlink()
+    )
+
+
 def candidates():
     # The GUI's PATH usually omits npm and version managers. Never run a shell
     # startup file, or search the current directory or the imported workspace.
     home = Path.home()
-    directories = []
+    managed = managed_directory()
+    directories = [managed]
     for key in ("JARVIS_FEISHU_PATH", "PATH"):
         directories.extend(
             Path(p)
@@ -57,6 +73,10 @@ def candidates():
     directories.extend(versions)
     for directory in dict.fromkeys(directories):
         try:
+            if directory == managed and (
+                not private_directory(directory) or (directory / "lark-cli").is_symlink()
+            ):
+                continue
             path = (directory / "lark-cli").resolve(strict=True)
             # npm exposes a Node launcher. Prefer the native executable installed
             # next to it, even when Node isn't on the desktop's PATH.

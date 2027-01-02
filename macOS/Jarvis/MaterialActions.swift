@@ -57,10 +57,19 @@ struct MaterialApprovalSheet: View {
     @EnvironmentObject private var app: JarvisStore
     let request: MaterialApproval
     let confirm: () -> Void
+    @State private var project = ""
+    @State private var preview: MaterialRecord?
 
     var body: some View {
+        let target = UUID(uuidString: project)
+        let originals = request.originals(for: target)
+        let fileCount = request.selectedFiles.count + originals.count
         MaterialDecision(title: app.t("确认发送并整理", "Confirm analysis"), removing: false,
-                         fileCount: request.files.count + (request.skipped.isEmpty ? 0 : 1), confirm: confirm) {
+                         fileCount: request.selectedFiles.count + (request.skipped.isEmpty ? 0 : 1) + (request.comparisons.isEmpty ? 0 : 3),
+                         confirm: {
+                             request.compare(with: target)
+                             confirm()
+                         }) {
             Text(app.t("仅本轮将下列版本的标题、正文和相关记忆发送给当前模型。读过的版本可在首页完整访问模式下回查。取消后不会自动发送。",
                        "This pass sends the listed titles, text and related memories to the current model. Home with Full Access can look up versions read in this pass. Cancel to keep them local."))
                 .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
@@ -76,12 +85,21 @@ struct MaterialApprovalSheet: View {
                     Text(app.english ? "Recheck · \(request.repairs.count)" : "重整 \(request.repairs.count) 份")
                         .foregroundStyle(MemoryPalette.task).monospacedDigit().fixedSize()
                 }
-                Text(app.english ? (request.files.count == 1 ? "1 file" : "\(request.files.count) files") : "\(request.files.count) 份资料")
+                Text(app.english ? (fileCount == 1 ? "1 file" : "\(fileCount) files") : "\(fileCount) 份资料")
                     .monospacedDigit().fixedSize()
             }.foregroundStyle(MemoryPalette.muted)
+            if !request.comparisons.isEmpty {
+                DeskPicker(app.t("补充或更正已有项目", "Check an existing project"), selection: $project) {
+                    Text(app.t("不追加原资料", "No additional files")).tag("")
+                    ForEach(request.comparisons) { item in
+                        Text(verbatim: item.title).lineLimit(1).tag(item.id.uuidString)
+                    }
+                }.accessibilityIdentifier("materials.compare")
+            }
             DeskScrollView {
+                let originalIDs = Set(originals.map(\.id))
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(request.files) { file in
+                    ForEach(originals + request.selectedFiles) { file in
                         HStack(spacing: 10) {
                             Image(deskIcon: "doc.text").foregroundStyle(MemoryPalette.project)
                             VStack(alignment: .leading, spacing: 5) {
@@ -90,12 +108,32 @@ struct MaterialApprovalSheet: View {
                                     .font(.memoryNumber(11)).foregroundStyle(MemoryPalette.muted)
                             }
                             Spacer(minLength: 0)
+                            if originalIDs.contains(file.id) {
+                                Text(app.t("原资料 · 一并发送", "Original · Included"))
+                                    .foregroundStyle(.secondary).fixedSize()
+                            } else if target != nil {
+                                Button(app.t("核对全文", "Review text")) { preview = file }.deskButtonCursors(.link)
+                            }
                             if request.repairs.contains(MaterialDream.reference(file)) {
                                 MemoryChip(title: app.t("撤权后重整", "Recheck"), color: MemoryPalette.task,
                                            icon: "arrow.clockwise").fixedSize()
                             }
                         }.padding(.vertical, 12)
-                        if file.id != request.files.last?.id { Divider() }
+                        Divider()
+                    }
+                    if let match = request.comparisons.first(where: { $0.id == target }) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: match.title).fontWeight(.semibold)
+                            Text(app.t("原项目记忆", "Existing project")).foregroundStyle(.secondary)
+                            Text(verbatim: match.previous)
+                            ForEach(request.selectedFiles) { file in
+                                if let excerpt = request.excerpts[file.id] {
+                                    Text(verbatim: file.name).foregroundStyle(.secondary)
+                                    Text(verbatim: excerpt)
+                                }
+                            }
+                        }.padding(.vertical, 12).fixedSize(horizontal: false, vertical: true)
+                        Divider()
                     }
                 }.padding(.horizontal, 13)
             }
@@ -103,6 +141,88 @@ struct MaterialApprovalSheet: View {
             .background(MemoryPalette.soft, in: .rect(cornerRadius: 10))
             .clipShape(.rect(cornerRadius: 10))
         }
+        .deskSheet(item: $preview) { item in
+            MaterialApprovalPreview(file: item).environmentObject(app)
+        }
+    }
+}
+
+private struct MaterialApprovalPreview: View {
+    @EnvironmentObject private var app: JarvisStore
+    @Environment(\.deskDismiss) private var dismiss
+    let file: MaterialRecord
+    @State private var row: DreamEvidence?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(verbatim: file.name).deskFont(.headline).lineLimit(1)
+                Spacer()
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
+            }
+            DeskScrollView {
+                if let row {
+                    MaterialPages(row: row).id(row.ref)
+                } else if failed {
+                    Text(app.t("资料已更改或无法读取，请关闭并重新选择。", "This file changed or is unreadable. Close and reselect it."))
+                } else { ProgressView() }
+            }
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 680, height: 520)
+            .task {
+                row = await MaterialDream.preview(file, store: app.materials.store)
+                failed = row == nil
+            }
+    }
+}
+
+/// Keep imported cards out of general search. Show exactly the excerpts that
+/// can be attached, and add only the user's choices to the existing draft.
+struct MaterialProjectAttachments: View {
+    @EnvironmentObject private var app: JarvisStore
+    @EnvironmentObject private var memories: MemoryStore
+    @Environment(\.deskDismiss) private var dismiss
+    let ids: Set<UUID>
+    let changed: Set<UUID>
+    @State private var selected = Set<UUID>()
+
+    var body: some View {
+        let projects = memories.records.filter {
+            ids.contains($0.id) && $0.category == .projects && !$0.isPrivate && !$0.isFrozen
+        }
+        let choices = projects.map(\.id).filter { selected.contains($0) && !app.chosen.contains($0) }
+        VStack(alignment: .leading, spacing: 14) {
+            Text(app.t("核对项目摘录", "Review project excerpts")).deskFont(.headline)
+            Text(app.t("勾选要附到当前对话的项目。请核对更正依据和计算所需的基数。最多附加 5 条，发送前可以移除。",
+                       "Choose projects for this chat. Check the correction and baseline figures. You can remove any of the five attachments before sending."))
+            DeskScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    ForEach(projects) { row in
+                        Toggle(isOn: Binding(get: { selected.contains(row.id) || app.chosen.contains(row.id) }, set: {
+                            if $0 { selected.insert(row.id) } else { selected.remove(row.id) }
+                        })) {
+                            Text(verbatim: row.title).fontWeight(.semibold)
+                            Text(changed.contains(row.id) ? app.t("本轮有变更", "Changed") : app.t("本轮未修改", "Unchanged"))
+                                .foregroundStyle(.secondary)
+                        }.toggleStyle(.checkbox).disabled(app.chosen.contains(row.id))
+                        Text(verbatim: JarvisStore.context(row)).fixedSize(horizontal: false, vertical: true)
+                        Divider()
+                    }
+                }
+            }
+            HStack {
+                Spacer()
+                Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(app.t("附到当前对话", "Attach to current chat")) {
+                    guard app.chosen.count + choices.count <= 5 else { return }
+                    app.chosen += choices
+                    dismiss()
+                    app.section = .jarvis
+                    app.mode = .chat
+                    app.composing = true
+                }.buttonStyle(.deskPrimary).disabled(choices.isEmpty || app.chosen.count + choices.count > 5)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 560, height: 480)
     }
 }
 

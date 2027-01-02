@@ -144,6 +144,57 @@ def test_first_setup_requires_confirmation_and_avoids_profile_overwrite(home, cl
     assert global_cli.binding(home)["user"] == "alice"
 
 
+def test_explicit_install_then_browser_or_existing_profile(home, cli, monkeypatch):
+    from jarvis_connectors.feishu import installer
+
+    installed = []
+    monkeypatch.setattr(installer, "install", lambda: installed.append(True))
+    request(home, cli)
+    assert not installed
+    status = request(home, cli, "account", "install")
+    assert installed == [True] and status["state"] == "ready"
+    assert not cli.events and not (home / global_cli.BINDING).exists()
+    cli.profiles.clear()
+    cli.uid = None
+    cli.grants.clear()
+    status = request(home, cli, "account", "install")
+    assert [e["phase"] for e in cli.events] == ["setup", "login"]
+    assert cli.requested == set(setup.DOC)
+    assert status["state"] == "ready" and not (home / global_cli.BINDING).exists()
+
+
+def test_native_cli_install_checks_archive_before_replacing(home, monkeypatch):
+    import hashlib
+    import tarfile
+
+    from jarvis_connectors.feishu import installer
+
+    archive = io.BytesIO()
+    content = b"native fixture"
+    with tarfile.open(fileobj=archive, mode="w:gz") as tar:
+        item = tarfile.TarInfo("lark-cli")
+        item.size = len(content)
+        tar.addfile(item, io.BytesIO(content))
+    blob = archive.getvalue()
+    monkeypatch.setattr(installer, "architecture", lambda: "arm64")
+    monkeypatch.setitem(installer.DIGESTS, "arm64", hashlib.sha256(blob).hexdigest())
+    monkeypatch.setattr(installer, "download", lambda arch: blob)
+    installer.install()
+    target = global_cli.managed_directory() / "lark-cli"
+    assert target.read_bytes() == content and target.stat().st_mode & 0o777 == 0o700
+    assert target in list(global_cli.candidates())
+    assert not (home / "lark-cli").exists()
+    monkeypatch.setattr(installer, "download", lambda arch: blob + b"extra")
+    with pytest.raises(Problem, match="cli_install_failed"):
+        installer.install()
+    assert target.read_bytes() == content
+    target.unlink()
+    target.symlink_to(home / "alternate")
+    with pytest.raises(Problem, match="cli_install_failed"):
+        installer.install()
+    assert target.is_symlink()
+
+
 @pytest.mark.parametrize(
     "change", ["denied", "wrong_login", "stale", "wrong_who", "busy", "wrong_source"]
 )

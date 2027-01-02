@@ -581,6 +581,7 @@ elif "read-only" in args:
             return json.loads(value)
         existing = read("memory_lookup", limit=24).get("items", []) if '["m1",' in prompt else []
         edits = []
+        patches = []
         for key in ids:
             page = read("evidence_get", id=key)["items"][0]
             text = page["text"]
@@ -588,6 +589,21 @@ elif "read-only" in args:
                 page = read("evidence_get", id=key, text_offset=page["next_text_offset"])["items"][0]
                 text += page["text"]
             for line in text.splitlines():
+                if line.startswith(("PROJECT ", "AMEND ")):
+                    op, subject, body = line.split(" ", 2)
+                    prior = next((row for row in existing if row["title"].startswith(subject)), None)
+                    quote = dict(ref=key, source="materials", title=page["title"], quote=line)
+                    if op == "PROJECT" and not prior:
+                        edits.append(dict(tool="memory_create", evidence=[key], arguments=dict(
+                            category="projects", title=subject, body=body, evidenceQuotes=[quote])))
+                    if op == "AMEND" and prior:
+                        assert "memory_update" in prompt and "用户选择核对已有项目 " + prior["id"] in prompt
+                        old, new = re.search(r"(\d+)→(\d+)", body).groups()
+                        previous = re.search(r"上期 \d+ 本期 \d+ 已付款 \d+", prior["text"])[0]
+                        assert "本期 " + old in previous
+                        corrected = previous.replace("本期 " + old, "本期 " + new)
+                        patches.append(dict(id=prior["id"], body=body + " " + corrected,
+                                            evidence=[key], evidenceQuotes=[quote]))
                 if line.startswith("FINAL ") and line.split(" ", 2)[1] not in str(existing):
                     edits.append(dict(tool="memory_create", evidence=[key], arguments=dict(
                         category="knowledge", title=line.split(" ", 2)[1], body=line[6:],
@@ -595,7 +611,7 @@ elif "read-only" in args:
                             title=page["title"], quote=line)])))
             if "V4_WIRE_FIRST_ONLY" in prompt:
                 break
-        done = read("dream_complete", summary="verified imports", edits=edits)
+        done = read("dream_complete", summary="verified imports", edits=edits, patches=patches)
         assert done["received"]
         proc.stdin.close()
         assert proc.wait(timeout=5) == 0

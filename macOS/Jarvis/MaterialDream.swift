@@ -29,16 +29,29 @@ enum MaterialDream {
     /// Run before consent, off the main actor. Only a verified copy with no
     /// extractable text may be skipped. Changed or damaged copies fail closed.
     static func noText(in records: [MaterialRecord], store: MaterialStore) async throws -> [MaterialRecord] {
-        try store.preflight(records) { record, data in
+        try await preflight(records, store: store, previews: false).skipped
+    }
+
+    /// The user chooses a project by ID. Build a bounded local preview once
+    /// per selected file, independent of the size of the project library.
+    static func preflight(_ records: [MaterialRecord], store: MaterialStore, previews: Bool) async throws
+        -> (skipped: [MaterialRecord], excerpts: [UUID: String]) {
+        var excerpts = [UUID: String]()
+        let skipped = try store.preflight(records) { record, data in
             do {
-                _ = try autoreleasepool {
-                    try MaterialDocument.read(data, ext: record.fileURL.pathExtension.lowercased())
+                try autoreleasepool {
+                    let text = try MaterialDocument.read(data, ext: record.fileURL.pathExtension.lowercased())
+                    if previews {
+                        excerpts[record.id] = text.prefix(801).count <= 800 ? text :
+                            String(text.prefix(400)) + "\n…\n" + text.suffix(400)
+                    }
                 }
                 return false
             } catch MaterialDocument.Problem.noText {
                 return true
             }
         }
+        return (skipped, excerpts)
     }
 
     static func scan(in store: MaterialStore, before end: Date, history: DreamHistory) async throws
@@ -67,6 +80,14 @@ enum MaterialDream {
             return DreamEvidence(ref: reference(file), source: source, date: file.changedAt,
                                  title: MemoryTools.excerpt(String(file.record.name.prefix(200))), text: text, mine: nil)
         }
+    }
+
+    /// The confirmation sheet must show the same verified and redacted text
+    /// that study will use, including non-UTF-8 and structured documents.
+    static func preview(_ record: MaterialRecord, store: MaterialStore) async -> DreamEvidence? {
+        guard let file = try? await store.dreamFiles().first(where: { $0.record == record }),
+              let row = await evidence(file, store: store), !Task.isCancelled, store.current([record]) else { return nil }
+        return row
     }
 
     static func excerpt(_ body: String) -> String? {

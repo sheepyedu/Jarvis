@@ -161,6 +161,11 @@ extension ConnectorInfo {
         enabled ? .active : connected ? .connected : .available
     }
 
+    // Connected includes in-use sources. Search still groups each result once.
+    func appears(in tab: ConnectorGroup) -> Bool {
+        tab == .connected ? connected : group == tab
+    }
+
     func matches(_ query: String) -> Bool {
         return query.isEmpty
             || [id, zh, en, enScope, zhScope].joined(separator: " ").localizedCaseInsensitiveContains(query)
@@ -211,7 +216,7 @@ struct ConnectorsView: View {
             DeskPageTabs(app.t("连接状态", "Connection state"), selection: $group, ConnectorGroup.allCases.map { option in
                 let title = option.title(app.english)
                 if option == .imports { return .init(option, title) }
-                let count = hub.items.filter { $0.group == option }.count + (option == .active ? 1 : 0)
+                let count = hub.items.filter { $0.appears(in: option) }.count + (option == .active ? 1 : 0)
                 return .init(option, "\(title)  \(count)")
             })
             .tourTarget(.available)
@@ -281,20 +286,11 @@ struct ConnectorsView: View {
                         Text(app.t("所有来源均已连接", "All sources connected"))
                     } else if !hasBindings {
                         Text(app.t("尚未连接来源", "No connections yet"))
-                    } else if group == .connected {
-                        Text(app.t("已连接的来源均在使用中", "All connected sources are in use"))
                     } else {
                         Text(app.t("尚未启用连接器", "No connectors in use"))
                     }
                 }.deskFont(.system(size: 19, weight: .semibold))
-                if group == .connected && hasBindings {
-                    Text(
-                        app.t(
-                            "关闭「用于 MemoraX Work」或暂停同步的来源会留在这里。",
-                            "Sources you switch off in MemoraX Work or pause will appear here.")
-                    )
-                    .foregroundStyle(.secondary)
-                } else if group == .active && hasBindings {
+                if group == .active && hasBindings {
                     Text(
                         app.t(
                             "选择已连接的来源。已暂停的来源需要先恢复同步。",
@@ -317,7 +313,7 @@ struct ConnectorsView: View {
 
     private var results: some View {
         let showActivity=term.isEmpty ? group == .active:JarvisActivityConnector.matches(term)
-        let hits = hub.items.filter { term.isEmpty ? $0.group == group : $0.matches(term) }
+        let hits = hub.items.filter { term.isEmpty ? $0.appears(in: group) : $0.matches(term) }
         return Group {
             if hub.lastRefresh == nil && !showActivity {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -329,7 +325,7 @@ struct ConnectorsView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         if showActivity {JarvisActivityCard().deskMeasure("本机活动卡片", .region)}
                         ForEach(ConnectorGroup.allCases, id: \.self) { section in
-                            let rows = hits.filter { $0.group == section }
+                            let rows = hits.filter { (term.isEmpty ? group : $0.group) == section }
                             if !rows.isEmpty {
                                 if section == .available {
                                     if !term.isEmpty {
@@ -390,6 +386,11 @@ struct ConnectorsView: View {
         }))
         .onReceive(app.tour.$step) { next in
             if next == .codex { group = codexGroup; query = "" }
+        }
+        .onChange(of: hub.busyID) { previous, current in
+            guard previous == "codex", current == nil, hub.noticeID == previous else { return }
+            if let notice = hub.notice, selected == nil { app.flash(notice) }
+            if codexGroup != .available && group == .available && term.isEmpty { group = .connected }
         }
         .onChange(of:term) { _,term in
             if !term.isEmpty && app.tour.step == .codex { app.tour.move(.available) }
@@ -517,7 +518,7 @@ private struct ConnectorLine: View {
             app.flash(
                 enabled
                     ? app.t("已启用 \(name)", "\(name) is now in use")
-                    : app.t("\(name) 已移至「已连接」", "\(name) moved to Connected"))
+                    : app.t("已停用 \(name)，可在「已连接」中恢复", "\(name) disabled. Re-enable it under Connected."))
         }
     }
 
@@ -756,6 +757,10 @@ struct ConnectorPanel: View {
             brief = app.t(
                 "只更新本机 \(item.zh) 的会话索引。",
                 "Update only the local \(item.en) session index.")
+        case "codex":
+            return app.t(
+                "只在本机更新当前用户的 Codex 会话索引，不复制对话正文。此操作无需打开辅助功能或完全磁盘访问，也无需重启。整理时仅按授权读取可用的历史记录。",
+                "Update the local Codex index for this Mac user without copying conversations. No Accessibility, Full Disk Access or restart is required. Dreaming reads available history only when authorized.")
         case "codex-remote":
             brief = app.t(
                 "通过 SSH 增量拉取已启用服务器上的 Codex 纯文本对话并保留文件引用。服务器离线时保留已有缓存。",
@@ -857,7 +862,7 @@ struct ConnectorPanel: View {
                 }
             }
         }
-        Button(app.t("完成", "Done")) {
+        Button(id == "codex" && (!item.connected || hub.busyID == instanceID) ? app.t("关闭", "Close") : app.t("完成", "Done")) {
             if id == "codex", app.tour.step == .connected { app.tour.end(skipped:false) }
             dismiss()
         }.buttonStyle(QuietPill(compact: true))
@@ -984,6 +989,9 @@ struct ConnectorPanel: View {
                     Text(scopeLabel).foregroundStyle(.secondary)
                     Text(item.stamp(app.english, detailed: true)).monospacedDigit()
                 }.deskFont(.system(size: 12))
+                if let summary = item.codexSummary(app.english) {
+                    Text(summary).deskFont(.callout).fixedSize(horizontal: false, vertical: true)
+                }
                 if id == "wechat" && item.selected {
                     Toggle(
                         app.t("加入整理与首页检索", "Include in Dreaming and Home search"),
@@ -1035,6 +1043,9 @@ struct ConnectorPanel: View {
     }
 
     @ViewBuilder private var warnings: some View {
+        if id == "codex", let panelNotice, !item.connected || hub.lastReadFailure != nil {
+            Text(panelNotice).deskFont(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        }
         if RecordingSync.isRecordingSource(id) && RecordingSync.worker(for: id).failed && !item.connected {
             Text(
                 id == RecordingSync.pulseID
@@ -1127,7 +1138,8 @@ struct ConnectorPanel: View {
                     "jarvis", "messages", "whatsapp", "calendar", "browser", "github", "feishu", "notion", "zoom",
                     "gmail", "tencent-meeting", "x", "imap",
                 ].contains(id) && (id != "calendar" || calendarGranted) && (id != "imap" || item.connected) {
-                    Button(id == "jarvis" ? app.t("后台同步", "Background sync") : app.t("设置连接", "Set up")) {
+                    Button(id == "jarvis" ? app.t("后台同步", "Background sync") :
+                            id == "feishu" && !item.connected ? app.t("连接飞书", "Connect Feishu") : app.t("设置连接", "Set up")) {
                         configuring = true
                     }
                     .buttonStyle(.deskPrimary).disabled(hub.busyID == instanceID)

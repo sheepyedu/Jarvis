@@ -35,6 +35,7 @@ import SQLite3
             try deltaOverviewGroups()
             try await materialFormats(root)
             try await materialDelivery(root)
+            try await materialCorrection(root)
             try await materialLifecycle(root)
             try await materialBoundaries(root)
             try await materialChallenges(root)
