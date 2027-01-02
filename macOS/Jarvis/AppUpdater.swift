@@ -39,6 +39,7 @@ import Foundation
         }
     }
     private weak var app: JarvisStore?
+    private weak var demo: DemoSession?
     private var timer: Task<Void, Never>?
     private var operation: Task<Void, Never>?
 
@@ -59,9 +60,10 @@ import Foundation
         } catch { exit(1) }
     }
 
-    func start(app: JarvisStore) {
+    func start(app: JarvisStore, demo: DemoSession? = nil) {
         guard timer == nil else { return }
         self.app = app
+        self.demo = demo
         #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
             if CommandLine.arguments.dropFirst().first == "--jarvis-update-resume" {
                 do { try resume(app) } catch {
@@ -250,7 +252,11 @@ import Foundation
             || app.loadedMemoryChat?.hasDraft == true
     }
 
-    private func waitingReason(_ app: JarvisStore) -> String? {
+    func waitingReason(_ app: JarvisStore) -> String? {
+        // Only the personal desk can be restored after an update.
+        if let demo, demo.desk(app) !== app {
+            return app.t("退出演示版后将继续安装。", "Installation will resume after you exit demo mode.")
+        }
         if app.storageProblem || app.assistantLibrary?.error == true {
             return app.t("请先解决本地存储错误。", "Resolve the local storage error first.")
         }

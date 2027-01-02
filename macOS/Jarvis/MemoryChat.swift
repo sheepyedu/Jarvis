@@ -261,14 +261,14 @@ private struct MemoryChatPanel: View {
     private func t(_ zh: String, _ en: String) -> String { app.t(zh, en) }
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            header.tourTarget(.memoryChat, when:!enlarged)
+            header
             if enlarged || session.expanded && (!rows.isEmpty || session.busy) {
                 transcript
                     .frame(height: enlarged ? nil : 218)
                     .frame(maxHeight: enlarged ? .infinity : nil)
             }
             status
-            if access != .selected { composer.id(access).tourTarget(.memoryEdit, when:!enlarged) }
+            if access != .selected { composer.id(access) }
         }
         .onAppear {if !enlarged {session.refreshSuggestion()}}
         .padding(.horizontal, horizontalInset)

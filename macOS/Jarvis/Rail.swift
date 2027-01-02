@@ -242,7 +242,7 @@ struct Rail: View {
             DeskScrollView {
                 VStack(spacing: 1) {
                     ForEach(app.sidebar.visible) { page in navigationItem(page) }
-                    ChatLibraryView(delete: $delete).padding(.top, 16)
+                    if !app.isDemo { ChatLibraryView(delete: $delete).padding(.top, 16) }
                 }.frame(maxWidth: .infinity).padding(.bottom, 8)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -251,11 +251,21 @@ struct Rail: View {
             .contentMargins(.leading, DeskInsets.outer, for: .scrollContent)
             .padding(.leading, -DeskInsets.outer)
             .frame(maxHeight: .infinity)
-            RailProfile(
-                updateAvailable: updater.state == .available,
-                permissionSummary: permissions.needsReview ? permissions.snapshot?.summary(app.english) : nil
-            )
-            .padding(.top, 8)
+            if app.isDemo {
+                Button { app.showSettings = true } label: {
+                    Label(app.t("设置", "Settings"), deskIcon: "gearshape")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, RailLayout.inset).frame(height: 38)
+                }
+                .buttonStyle(RailProfileStyle(menuPresented: false))
+                .accessibilityIdentifier("rail.demoSettings")
+            } else {
+                RailProfile(
+                    updateAvailable: updater.state == .available,
+                    permissionSummary: permissions.needsReview ? permissions.snapshot?.summary(app.english) : nil
+                )
+                .padding(.top, 8)
+            }
         }
         .padding([.horizontal, .bottom], DeskInsets.outer)
         .deskAlert(

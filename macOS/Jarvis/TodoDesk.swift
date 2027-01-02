@@ -35,7 +35,9 @@ private struct TodoWorkspace: View {
     var body: some View {
         VStack(spacing: 13) {
             header.deskMeasure("待办概览", .region).briefingColumn()
-            TodoAssistantPanel(planner:planner).deskMeasure("待办助手", .region).padding(.horizontal,4).briefingColumn()
+            if !app.isDemo {
+                TodoAssistantPanel(planner:planner).deskMeasure("待办助手", .region).padding(.horizontal,4).briefingColumn()
+            }
             HStack(spacing: 8) {
                 filters
                 Button { help.toggle() } label: {
@@ -44,7 +46,7 @@ private struct TodoWorkspace: View {
                 }.deskBarControl(selected: help).accessibilityLabel(app.t("待办说明","About to-dos"))
                  .deskPopover(isPresented:$help) { TodoGuideHelp() }
             }.briefingColumn()
-            if filter==3 { ScheduleRows(planner:planner) } else if items.isEmpty {
+            if filter == 3 && !app.isDemo { ScheduleRows(planner:planner) } else if items.isEmpty {
                 empty.frame(maxWidth:.infinity,maxHeight:.infinity)
             } else { rows }
         }.animation(reduce ? nil : .smooth(duration:0.2),value:items.map(\.id))
@@ -117,9 +119,10 @@ private struct TodoWorkspace: View {
             DeskPageTabs(app.t("筛选", "Filter"), selection: $filter, [
                 .init(0, app.t("未完成", "Open") + "  \(active.count)"),
                 .init(1, app.t("今天与逾期", "Today & overdue") + "  \(today.count)"),
-                .init(2, app.t("已完成", "Done") + "  \(finished.count)"),
+                .init(2, app.t("已完成", "Done") + "  \(finished.count)")
+            ] + (app.isDemo ? [] : [
                 .init(3, app.t("定时任务", "Scheduled") + "  \(planner.jobs.filter { $0.work == nil }.count)")
-            ]).tourTarget(.scheduled).layoutPriority(1)
+            ])).tourTarget(.scheduled).layoutPriority(1)
                 .deskMeasure("待办分页", .control)
             Spacer()
             if filter != 3 && !items.isEmpty {
@@ -204,12 +207,14 @@ private struct TodoWorkspace: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.deskButtonCursors(.plain)
-            Button { app.sendToJarvis(item) } label: {
-                Image(deskIcon: "sparkles")
-            }.deskBarControl()
-                .accessibilityIdentifier("todo.jarvis."+item.id.uuidString)
-                .accessibilityLabel(app.t("发送给 MemoraX Work","Send to MemoraX Work"))
-                .help(app.t("把这条待办附加到 MemoraX Work 输入框，编辑后再发送。","Attach this to-do to your MemoraX Work draft. Send when ready."))
+            if !app.isDemo {
+                Button { app.sendToJarvis(item) } label: {
+                    Image(deskIcon: "sparkles")
+                }.deskBarControl()
+                    .accessibilityIdentifier("todo.jarvis."+item.id.uuidString)
+                    .accessibilityLabel(app.t("发送给 MemoraX Work","Send to MemoraX Work"))
+                    .help(app.t("把这条待办附加到 MemoraX Work 输入框，编辑后再发送。","Attach this to-do to your MemoraX Work draft. Send when ready."))
+            }
             DeskMenu(bar: true) {
                 DeskMenuAction(app.t("编辑", "Edit")) { app.editTodo = item }
                 DeskMenuAction(app.t("在任务中查看", "Open in Tasks")) {

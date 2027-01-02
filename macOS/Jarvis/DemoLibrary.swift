@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One disposable library per presentation. The bundle is read-only. There is
+/// One disposable library per session. The bundle is read-only. There is
 /// no import into the current desk and no list of "sample IDs" to delete from it.
 @MainActor final class DemoLibrary: Identifiable {
     let id = UUID()
@@ -9,7 +9,7 @@ import SwiftUI
     let memory: MemoryStore
     let preferences: UserDefaults
 
-    private init(in temporaryDirectory: URL) throws {
+    fileprivate init(in temporaryDirectory: URL) throws {
         let fm = FileManager.default
         let folder = temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("Jarvis-Demo-" + id.uuidString, isDirectory: true)
@@ -25,18 +25,6 @@ import SwiftUI
         app.navigate(.page(.memory))
     }
 
-    static func open(from source: URL, now: Date = Date(),
-                     in temporaryDirectory: URL = FileManager.default.temporaryDirectory) async throws -> DemoLibrary {
-        let sample = try DemoLibrary(in: temporaryDirectory)
-        do {
-            try await sample.load(source, now: now)
-            return sample
-        } catch {
-            try? sample.clear()
-            throw error
-        }
-    }
-
     func clear() throws {
         app.taskObserver = nil
         app.assistantLibrary = nil
@@ -46,7 +34,7 @@ import SwiftUI
         catch let error as CocoaError where error.code == .fileNoSuchFile { return }
     }
 
-    private func load(_ source: URL, now: Date) async throws {
+    fileprivate func load(_ source: URL, now: Date) async throws {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             now.addingTimeInterval(try decoder.singleValueContainer().decode(Double.self))
@@ -104,73 +92,169 @@ import SwiftUI
     }
 }
 
-struct DemoLibrarySheet: View {
-    @EnvironmentObject private var owner: JarvisStore
-    @Environment(\.deskDismiss) private var dismiss
-    @State private var sample: DemoLibrary?
-    @State private var generation = UUID()
-    @State private var failed = false
-    @State private var cleanupFailed = false
+/// The login session and background services stay bound to the personal
+/// library. Only a fully loaded desk may accept window and menu commands.
+@MainActor final class DemoSession: ObservableObject {
+    enum State {
+        case personal, loading(DemoLibrary), active(DemoLibrary), loadFailed, cleanupFailed(DemoLibrary)
+    }
 
-    var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                Label(owner.t("测试库", "Demo library"), deskIcon: "testtube.2")
-                    .deskFont(.headline).foregroundStyle(MemoryPalette.project)
-                Text(owner.t("虚构数据 · 仅限本机 · 退出后清除所有改动",
-                             "Fictional data · Offline · Changes are discarded on exit"))
-                    .deskFont(.callout).foregroundStyle(.secondary)
-                Spacer()
-                Button(owner.t("重置测试库", "Reset demo")) {
-                    guard clear() else { return }
-                    generation = UUID()
-                }.disabled(sample == nil && !failed)
-                Button(owner.t("清空并退出", "Clear and exit")) {
-                    if clear() { dismiss() }
-                }.keyboardShortcut(.cancelAction)
-            }
-            Divider()
-            if let sample {
-                DemoMemoryPage()
-                    .environmentObject(sample.app).environmentObject(sample.memory)
-                    .defaultAppStorage(sample.preferences)
-                    .id(sample.id)
-            } else if failed {
-                ContentUnavailableView(owner.t("测试库载入失败", "Could not load demo library"),
-                    deskIcon: "exclamationmark.triangle",
-                    description: Text(owner.t("请检查可用磁盘空间后重试。", "Check available disk space and retry.")))
-            } else {
-                ProgressView(owner.t("正在本机创建测试库…", "Preparing a local demo library…"))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+    @Published private(set) var state = State.personal
+    private(set) var loading: Task<Void, Never>?
+    private let source: URL?
+    private let directory: URL
+
+    init(source: URL? = Bundle.main.url(forResource: "DemoLibrary", withExtension: nil),
+         directory: URL = FileManager.default.temporaryDirectory) {
+        self.source = source
+        self.directory = directory
+    }
+
+    func desk(_ personal: JarvisStore) -> JarvisStore? {
+        switch state {
+        case .personal: personal
+        case .active(let sample): sample.app
+        default: nil
         }
-        // The owner can be smaller than the screen. Let the board shrink
-        // inside it so reset and exit never sit outside the child window.
-        .padding(20)
-        .frame(minWidth: 0, idealWidth: 1130, maxWidth: 1130,
-               minHeight: 0, idealHeight: 760, maxHeight: 760)
-        .task(id: generation) {
-            failed = false
+    }
+
+    func enter(from owner: JarvisStore) {
+        guard case .personal = state else { return }
+        owner.showSettings = false
+        owner.voice.stop(app: owner)
+        ChatPreviewWindows.shared.closeAll()
+        prepare()
+    }
+
+    func reset() {
+        guard case .active = state, clear() else { return }
+        prepare()
+    }
+
+    func exit() {
+        guard clear() else { return }
+        state = .personal
+    }
+
+    func retry() {
+        guard case .loadFailed = state else { return }
+        prepare()
+    }
+
+    private func prepare() {
+        guard let source, let sample = try? DemoLibrary(in: directory) else {
+            state = .loadFailed
+            return
+        }
+        state = .loading(sample)
+        loading = Task {
             do {
-                guard let source = Bundle.main.url(forResource: "DemoLibrary", withExtension: nil) else {
-                    throw CocoaError(.fileReadNoSuchFile)
+                try await sample.load(source, now: Date())
+                try Task.checkCancellation()
+                state = .active(sample)
+            } catch {
+                // A cancelled loader owns only its original temporary directory.
+                guard !Task.isCancelled else {
+                    try? sample.clear()
+                    return
                 }
-                sample = try await DemoLibrary.open(from: source)
-            } catch is CancellationError { return }
-            catch { failed = true }
+                if clear() { state = .loadFailed }
+            }
+            loading = nil
         }
-        .onDisappear { _ = clear() }
-        .alert(owner.t("测试库清理失败，请重试。", "Could not clear the demo. Try again."), isPresented: $cleanupFailed) {}
     }
 
     private func clear() -> Bool {
-        do {
-            try sample?.clear()
-            sample = nil
-            return true
-        } catch {
-            cleanupFailed = true
-            return false
+        switch state {
+        case .personal, .loadFailed: return true
+        case .loading(let sample), .active(let sample), .cleanupFailed(let sample):
+            loading?.cancel()
+            loading = nil
+            ChatPreviewWindows.shared.closeAll()
+            do {
+                try sample.clear()
+                return true
+            } catch {
+                state = .cleanupFailed(sample)
+                return false
+            }
         }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var demoSession: DemoSession? = nil
+}
+
+struct DemoToggle: View {
+    @EnvironmentObject private var app: JarvisStore
+    @Environment(\.demoSession) private var demo
+
+    var body: some View {
+        if let demo {
+            Toggle(isOn: Binding(get: { app.isDemo }, set: { enabled in
+                if enabled { demo.enter(from: app) } else { demo.exit() }
+            })) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(app.t("演示版", "Demo mode")).deskFont(.headline)
+                    Text(app.t("在独立的临时库中体验记忆、资料和待办。退出时清除演示改动。",
+                               "Explore memories, materials and to-dos in a separate library. Changes are discarded on exit."))
+                        .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .accessibilityIdentifier("preferences.demo")
+        }
+    }
+}
+
+struct DesktopWorkspace: View {
+    @ObservedObject var demo: DemoSession
+    @EnvironmentObject private var owner: JarvisStore
+
+    var body: some View {
+        ZStack {
+            switch demo.state {
+            case .personal:
+                RootDesk()
+            case .active(let sample):
+                VStack(spacing: 0) {
+                    RootDesk()
+                    Divider()
+                    HStack(spacing: 12) {
+                        Label(owner.t("演示版", "Demo mode"), deskIcon: "testtube.2")
+                            .deskFont(.headline).foregroundStyle(MemoryPalette.project)
+                        Text(owner.t("虚构数据 · 仅限本机 · 退出后清除所有改动",
+                                     "Fictional data · Offline · Changes are discarded on exit"))
+                            .deskFont(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Button(owner.t("重置测试库", "Reset demo")) { demo.reset() }
+                        Button(owner.t("清空并退出", "Clear and exit")) { demo.exit() }
+                    }
+                    .padding(.horizontal, 20).padding(.vertical, 8)
+                }
+                .environmentObject(sample.app).environmentObject(sample.memory)
+                .environment(\.financeAccount, nil)
+                .defaultAppStorage(sample.preferences)
+                .id(sample.id)
+            case .loading, .loadFailed, .cleanupFailed:
+                VStack(spacing: 16) {
+                    switch demo.state {
+                    case .loading:
+                        ProgressView(owner.t("正在本机创建测试库…", "Preparing a local demo library…"))
+                    case .loadFailed:
+                        Text(owner.t("测试库载入失败，请检查可用磁盘空间。", "Could not load the demo. Check available disk space."))
+                        Button(owner.t("重试", "Retry")) { demo.retry() }
+                    default:
+                        Text(owner.t("测试库清理失败，请重试。", "Could not clear the demo. Try again."))
+                    }
+                    Button(owner.t("清空并退出", "Clear and exit")) { demo.exit() }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .environment(\.demoSession, demo)
+        .onDisappear { demo.exit() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in demo.exit() }
     }
 }

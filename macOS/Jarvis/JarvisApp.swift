@@ -55,6 +55,7 @@ private struct DesktopUI: App {
     @StateObject private var memories = MemoryStore()
     @StateObject private var session = FinanceSession()
     @StateObject private var services = DesktopServices()
+    @StateObject private var demo = DemoSession()
     @Environment(\.scenePhase) private var phase
 
     private func reveal() {
@@ -64,18 +65,22 @@ private struct DesktopUI: App {
         openWindow(id: "desk")
     }
 
-    private func command(_ action: () -> Void) {
+    private func command(_ action: (JarvisStore) -> Void) {
         guard !(NSApp.keyWindow is DeskPanelWindow), NSApp.keyWindow?.presentedDeskPanel == nil else { return }
-        session.openDesktop(reveal: reveal, action: action)
+        session.openDesktop(reveal: reveal) {
+            if let desk = demo.desk(app) { action(desk) }
+        }
     }
 
     var body: some Scene {
         Window("MemoraX Work", id: "desk") {
             FinanceLoginWindow(session: session) {
-                RootDesk()
+                DesktopWorkspace(demo: demo)
                     .modifier(DeskWindowBounds())
                     #if JARVIS_SANDBOX
-                    .overlay(alignment: .bottomTrailing) { SandboxHUDView().environmentObject(app) }
+                    .overlay(alignment: .bottomTrailing) {
+                        if case .personal = demo.state { SandboxHUDView().environmentObject(app) }
+                    }
                     .defaultAppStorage(UserDefaults.standard)
                     #endif
             }
@@ -84,7 +89,7 @@ private struct DesktopUI: App {
             .environment(\.locale, app.locale)
             .preferredColorScheme(app.theme.scheme)
             .onAppear {
-                services.start(app: app, memories: memories, session: session, reveal: reveal)
+                services.start(app: app, memories: memories, session: session, demo: demo, reveal: reveal)
                 #if JARVIS_SANDBOX
                 if SandboxRuntime.headless { return }
                 #endif
@@ -103,7 +108,7 @@ private struct DesktopUI: App {
             .onChange(of: phase) { _, value in
                 if value == .active {
                     session.checkDeadline()
-                    ConnectorHub.shared.refresh()
+                    if case .personal = demo.state { ConnectorHub.shared.refresh() }
                 }
             }
             #if !JARVIS_SANDBOX
@@ -123,47 +128,49 @@ private struct DesktopUI: App {
         .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            let app = demo.desk(self.app) ?? self.app
             CommandGroup(replacing: .newItem) {
-                Button(app.t("新对话", "New chat")) { command { if !app.firstRunning {app.startNewChat()} } }.keyboardShortcut("n")
-                Button(app.t("添加待办", "New to-do")) { command { if !app.firstRunning {app.tasks()} } }.keyboardShortcut(
+                Button(app.t("新对话", "New chat")) { command { app in if !app.firstRunning {app.startNewChat()} } }.keyboardShortcut("n")
+                Button(app.t("添加待办", "New to-do")) { command { app in if !app.firstRunning {app.tasks()} } }.keyboardShortcut(
                     "t", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .appSettings) {
-                Button(app.t("设置…", "Settings…")) { command { if !app.firstRunning {app.showSettings = true} } }
+                Button(app.t("设置…", "Settings…")) { command { app in if !app.firstRunning {app.showSettings = true} } }
                     .keyboardShortcut(",", modifiers: .command)
             }
             CommandMenu(app.t("前往", "Go")) {
                 #if JARVIS_SANDBOX
-                Button("Sandbox HUD") { command { SandboxRuntime.shared.hudVisible.toggle() } }
+                Button("Sandbox HUD") { command { if !$0.isDemo { SandboxRuntime.shared.hudVisible.toggle() } } }
                     .keyboardShortcut("s", modifiers: [.command, .option, .shift])
                 #endif
                 Button(app.t("展开输入框", "Expand composer")) {
-                    command { app.composing = true }
+                    command { $0.composing = true }
                 }.keyboardShortcut("l", modifiers: .command)
-                    .disabled(session.state.hasDesktopAccess && (app.section != .jarvis || app.mode != .chat || app.activeChat != nil || app.composing))
+                    .disabled(app.isDemo || session.state.hasDesktopAccess && (app.section != .jarvis || app.mode != .chat || app.activeChat != nil || app.composing))
                 Button(app.t("全局搜索", "Search everywhere")) {
                     if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
                     // The search field lives in a child panel. Only closing the
                     // current search may bypass the desktop's modal guard.
+                    guard let app = demo.desk(self.app) else { return }
                     if app.showSearch {
                         app.showSearch = false
                     } else {
-                        command { if !app.firstRunning { app.showSearch = true } }
+                        command { app in if !app.firstRunning { app.showSearch = true } }
                     }
                 }.keyboardShortcut(QuickSearch.shortcut)
                 Button(app.t("在对话中查找", "Find in conversation")) {
-                    command {
+                    command { app in
                         let target = TranscriptFind.Scope.home(app.chatID)
                         NotificationCenter.default.post(name: TranscriptFind.request, object: target)
                     }
                 }.keyboardShortcut("f", modifiers: [.command, .shift])
                     .disabled(app.firstRunning || app.section != .jarvis || app.mode != .chat || app.chatID == nil)
-                Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { command { app.collapsed.toggle() } }.keyboardShortcut(
+                Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { command { $0.collapsed.toggle() } }.keyboardShortcut(
                     "s", modifiers: [.command, .control])
-                Button(app.t("编辑侧边栏…", "Edit sidebar…")) { command { app.editSidebar = true } }
+                Button(app.t("编辑侧边栏…", "Edit sidebar…")) { command { $0.editSidebar = true } }
                 Divider()
                 ForEach(Array(app.sidebar.visible.prefix(9).enumerated()), id: \.offset) { i, s in
-                    Button(s.name(app.english)) { command { if !app.firstRunning {app.navigate(s)} } }.keyboardShortcut(
+                    Button(s.name(app.english)) { command { app in if !app.firstRunning {app.navigate(s)} } }.keyboardShortcut(
                         KeyEquivalent(Character(String(i + 1))))
                 }
             }
@@ -311,7 +318,7 @@ struct DeskSurface: View {
                             let keepHome = memoryVisible && recentThread != nil && recentThread == app.chatID
                                 && app.mode == .chat
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
-                            if showHome || keepHome {
+                            if !app.isDemo && (showHome || keepHome) {
                                 DreamHomeGate().environment(\.homeTranscripts, transcripts)
                                     .padding(.bottom, app.firstRunning || app.mode == .chat ? DeskInsets.bottom : 0)
                                     .deskMeasureVisible(showHome)
@@ -320,6 +327,13 @@ struct DeskSurface: View {
                                     .accessibilityHidden(!showHome)
                             }
                             switch app.firstRunning ? .jarvis : app.section {
+                            case .jarvis where app.isDemo && app.mode == .tasks:
+                                TodoDesk()
+                            case .jarvis where app.isDemo, .connectors where app.isDemo:
+                                ContentUnavailableView(
+                                    app.t("演示版仅在本机运行", "Demo mode works offline"), deskIcon: "testtube.2",
+                                    description: Text(app.t("你可以体验记忆、资料和待办。退出演示版后即可使用对话和连接器。",
+                                                            "Explore memories, materials and to-dos. Exit the demo to use chat and connectors.")))
                             case .jarvis, .memory: EmptyView()
                             case .connectors:
                                 VStack(spacing: 12) {
@@ -395,14 +409,27 @@ struct RootDesk: View {
                 ).padding(6)
             }
         }
-        .overlay { AgentQuestionOverlay() }
+        .overlay { if !app.isDemo { AgentQuestionOverlay() } }
         .deskSheet(item:$app.firstPanel) { page in FirstDreamPanel(stage:page) }
         .deskAlert(app.t("MemoraX Work 准备就绪","MemoraX Work is ready"),isPresented:$app.firstReady) {
             DeskAlertButton(app.t("回到首页","Go to Home")) { app.mode = .chat; app.section = .jarvis }
             DeskAlertButton(app.t("查看记忆","View memories")) { app.navigate(.page(.memory)) }
         } message:{Text(app.t("首次整理完成。现在可以查看项目、任务和待办，或直接开始聊天。","Your first Dream is complete. Explore your projects and tasks or start a chat."))}
         .deskSheet(isPresented: $app.editSidebar) { SidebarEditor(layout: app.sidebar) }
-        .deskSheet(isPresented: $app.showSettings, fitsOwner: true) { PreferencePane() }
+        .deskSheet(isPresented: $app.showSettings, fitsOwner: true) {
+            if app.isDemo {
+                VStack(alignment: .leading, spacing: 16) {
+                    SheetHeading(app.t("设置", "Settings"), "gearshape", tone: app.accent)
+                    DemoToggle()
+                    HStack {
+                        Spacer()
+                        Button(app.t("完成", "Done")) { app.showSettings = false }.keyboardShortcut(.defaultAction)
+                    }
+                }.padding(20).frame(width: 440)
+            } else {
+                PreferencePane()
+            }
+        }
         .deskSheet(isPresented: $app.showLogin, onDismiss: { Task { await app.loadAccount() } }) {
             WorkLoginView(agent: .codex)
         }
@@ -410,10 +437,10 @@ struct RootDesk: View {
         .deskSheet(item: $app.editTodo) { item in TodoEditor(item: item) }
         .deskPanelHost()
         #if !JARVIS_SANDBOX
-        .task { await GitHubIdentity.shared.bootstrap() }
+        .task { if !app.isDemo { await GitHubIdentity.shared.bootstrap() } }
         #endif
         .onChange(of: app.firstRunning) { _, active in
-            if !active { DreamNotifications.shared.resumeQueuedNavigation() }
+            if !app.isDemo && !active { DreamNotifications.shared.resumeQueuedNavigation() }
         }
     }
 }

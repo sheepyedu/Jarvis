@@ -49,6 +49,13 @@ struct QuickSearchQuery: Hashable {
                 date: chat.entries.last?.time)
         }
         if scope == .all && words.isEmpty {
+            if app.isDemo {
+                return [
+                    Row(id: .link(.page(.memory)), icon: SectionID.memory.icon, title: SectionID.memory.title(en)),
+                    Row(id: .materials, icon: "folder", title: app.t("资料", "Materials")),
+                    Row(id: .link(.todos), icon: DeskMode.tasks.icon, title: DeskMode.tasks.name(en))
+                ]
+            }
             let recent = app.desk.chats.filter { !$0.archived }.sorted { $0.lastActive > $1.lastActive }.prefix(5)
             return [
                 Row(id: .link(.page(.jarvis)), icon: "square.and.pencil", title: app.t("新聊天", "New chat")),
